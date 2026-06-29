@@ -1,0 +1,163 @@
+import { Response } from 'express';
+import Post from '../models/Post';
+import Like from '../models/Like';
+import Comment from '../models/Comment';
+import Follow from '../models/Follow';
+import { AuthRequest } from '../middlewares/authMiddleware';
+
+export const createPost = async (req: AuthRequest, res: Response) => {
+  try {
+    const { image, caption } = req.body;
+
+    if (!image) {
+      return res.status(400).json({ message: 'Додайте зображення' });
+    }
+
+    const post = await Post.create({
+      author: req.user?.id,
+      image,
+      caption: caption || '',
+    });
+
+    const populated = await post.populate('author', 'username avatar fullName');
+    res.status(201).json(populated);
+  } catch (err) {
+    console.log(err);
+    res.status(500).json({ message: 'Помилка сервера' });
+  }
+};
+
+export const getFeed = async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.user?.id;
+    const follows = await Follow.find({ follower: userId });
+    const followingIds = follows.map((f) => f.following);
+    if (userId) followingIds.push(userId as any);
+
+    let posts = await Post.find({ author: { $in: followingIds } })
+      .sort({ createdAt: -1 })
+      .populate('author', 'username avatar fullName');
+
+    if (posts.length === 0) {
+      posts = await Post.find(userId ? { author: { $ne: userId } } : {})
+        .sort({ createdAt: -1 })
+        .limit(30)
+        .populate('author', 'username avatar fullName');
+    }
+
+    const postsWithStats = await Promise.all(
+      posts.map(async (post) => {
+        const likesCount = await Like.countDocuments({ post: post._id });
+        const commentsCount = await Comment.countDocuments({ post: post._id });
+        let isLiked = false;
+        let isFollowingAuthor = false;
+        if (req.user) {
+          const like = await Like.findOne({ user: req.user.id, post: post._id });
+          isLiked = !!like;
+          if (post.author._id.toString() !== req.user.id) {
+            const follow = await Follow.findOne({
+              follower: req.user.id,
+              following: post.author._id,
+            });
+            isFollowingAuthor = !!follow;
+          }
+        }
+        return {
+          ...post.toObject(),
+          likesCount,
+          commentsCount,
+          isLiked,
+          isFollowingAuthor,
+        };
+      })
+    );
+
+    res.json(postsWithStats);
+  } catch (err) {
+    res.status(500).json({ message: 'Помилка сервера' });
+  }
+};
+
+export const getUserPosts = async (req: AuthRequest, res: Response) => {
+  try {
+    const posts = await Post.find({ author: req.params.userId })
+      .sort({ createdAt: -1 })
+      .populate('author', 'username avatar fullName');
+
+    res.json(posts);
+  } catch (err) {
+    res.status(500).json({ message: 'Помилка сервера' });
+  }
+};
+
+export const getPost = async (req: AuthRequest, res: Response) => {
+  try {
+    const post = await Post.findById(req.params.id).populate('author', 'username avatar fullName');
+    if (!post) return res.status(404).json({ message: 'Пост не знайдено' });
+
+    const likesCount = await Like.countDocuments({ post: post._id });
+    const comments = await Comment.find({ post: post._id })
+      .populate('user', 'username avatar')
+      .sort({ createdAt: -1 });
+
+    let isLiked = false;
+    if (req.user) {
+      const like = await Like.findOne({ user: req.user.id, post: post._id });
+      isLiked = !!like;
+    }
+
+    res.json({ ...post.toObject(), likesCount, comments, isLiked });
+  } catch (err) {
+    res.status(500).json({ message: 'Помилка сервера' });
+  }
+};
+
+export const updatePost = async (req: AuthRequest, res: Response) => {
+  try {
+    const post = await Post.findById(req.params.id);
+    if (!post) return res.status(404).json({ message: 'Пост не знайдено' });
+
+    if (post.author.toString() !== req.user?.id) {
+      return res.status(403).json({ message: 'Немає доступу' });
+    }
+
+    const { caption, image } = req.body;
+    if (caption !== undefined) post.caption = caption;
+    if (image) post.image = image;
+
+    await post.save();
+    res.json(post);
+  } catch (err) {
+    res.status(500).json({ message: 'Помилка сервера' });
+  }
+};
+
+export const deletePost = async (req: AuthRequest, res: Response) => {
+  try {
+    const post = await Post.findById(req.params.id);
+    if (!post) return res.status(404).json({ message: 'Пост не знайдено' });
+
+    if (post.author.toString() !== req.user?.id) {
+      return res.status(403).json({ message: 'Немає доступу' });
+    }
+
+    await Like.deleteMany({ post: post._id });
+    await Comment.deleteMany({ post: post._id });
+    await post.deleteOne();
+
+    res.json({ message: 'Пост видалено' });
+  } catch (err) {
+    res.status(500).json({ message: 'Помилка сервера' });
+  }
+};
+
+export const getExplore = async (_req: AuthRequest, res: Response) => {
+  try {
+    const posts = await Post.aggregate([{ $sample: { size: 30 } }]);
+    const ids = posts.map((p) => p._id);
+    const populated = await Post.find({ _id: { $in: ids } }).populate('author', 'username avatar');
+    res.json(populated);
+  } catch (err) {
+    res.status(500).json({ message: 'Помилка сервера' });
+  }
+};
