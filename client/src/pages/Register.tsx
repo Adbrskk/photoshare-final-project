@@ -1,7 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import api from '../api/axios';
+
+const GMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@gmail\.com$/i;
 
 export default function Register() {
   const [form, setForm] = useState({
@@ -11,28 +14,110 @@ export default function Register() {
     password: '',
   });
   const [error, setError] = useState('');
+  const [emailError, setEmailError] = useState('');
+  const [usernameError, setUsernameError] = useState('');
+  const [checkingUsername, setCheckingUsername] = useState(false);
   const [loading, setLoading] = useState(false);
   const { register } = useAuth();
   const navigate = useNavigate();
 
+  useEffect(() => {
+    const username = form.username.trim().toLowerCase();
+    if (username.length < 3) {
+      setUsernameError('');
+      return;
+    }
+
+    const timer = window.setTimeout(async () => {
+      setCheckingUsername(true);
+      try {
+        const res = await api.get('/auth/check-username', { params: { username } });
+        setUsernameError(res.data.available ? '' : res.data.message || 'This username is already taken.');
+      } catch {
+        setUsernameError('');
+      } finally {
+        setCheckingUsername(false);
+      }
+    }, 400);
+
+    return () => window.clearTimeout(timer);
+  }, [form.username]);
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    setForm({ ...form, [name]: value });
+    setError('');
+
+    if (name === 'email') {
+      if (!value.trim()) {
+        setEmailError('');
+      } else if (!GMAIL_REGEX.test(value.trim())) {
+        setEmailError('Use a Gmail address (example@gmail.com)');
+      } else {
+        setEmailError('');
+      }
+    }
+
+    if (name === 'username') {
+      setUsernameError('');
+    }
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
+
+    const email = form.email.trim();
+    const username = form.username.trim().toLowerCase();
+
+    if (!GMAIL_REGEX.test(email)) {
+      setEmailError('Use a Gmail address (example@gmail.com)');
+      return;
+    }
+
+    if (usernameError || checkingUsername) {
+      return;
+    }
+
     setLoading(true);
 
     try {
-      await register(form);
+      const check = await api.get('/auth/check-username', { params: { username } });
+      if (!check.data.available) {
+        setUsernameError(check.data.message || 'This username is already taken.');
+        return;
+      }
+
+      await register({
+        ...form,
+        email: email.toLowerCase(),
+        username,
+        fullName: form.fullName.trim(),
+      });
       navigate('/');
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Registration failed');
+      const message = err.response?.data?.message || 'Registration failed';
+      if (message.toLowerCase().includes('username')) {
+        setUsernameError(message);
+      } else if (message.toLowerCase().includes('gmail') || message.toLowerCase().includes('email')) {
+        setEmailError(message);
+      } else {
+        setError(message);
+      }
     } finally {
       setLoading(false);
     }
   };
+
+  const canSubmit =
+    !loading &&
+    !checkingUsername &&
+    !usernameError &&
+    !emailError &&
+    form.email.trim() &&
+    form.fullName.trim() &&
+    form.username.trim().length >= 3 &&
+    form.password.length >= 6;
 
   return (
     <div className="auth-page auth-page--register">
@@ -43,14 +128,17 @@ export default function Register() {
             Sign up to see photos and videos from your friends.
           </p>
           <form className="auth-form" onSubmit={handleSubmit}>
-            <input
-              type="email"
-              name="email"
-              placeholder="Email"
-              value={form.email}
-              onChange={handleChange}
-              required
-            />
+            <div className="auth-field">
+              <input
+                type="email"
+                name="email"
+                placeholder="Gmail"
+                value={form.email}
+                onChange={handleChange}
+                required
+              />
+              {emailError && <p className="auth-field-error">{emailError}</p>}
+            </div>
             <input
               type="text"
               name="fullName"
@@ -59,14 +147,20 @@ export default function Register() {
               onChange={handleChange}
               required
             />
-            <input
-              type="text"
-              name="username"
-              placeholder="Username"
-              value={form.username}
-              onChange={handleChange}
-              required
-            />
+            <div className="auth-field">
+              <input
+                type="text"
+                name="username"
+                placeholder="Username"
+                value={form.username}
+                onChange={handleChange}
+                required
+                minLength={3}
+                maxLength={30}
+                autoComplete="username"
+              />
+              {usernameError && <p className="auth-field-error">{usernameError}</p>}
+            </div>
             <input
               type="password"
               name="password"
@@ -86,7 +180,7 @@ export default function Register() {
               <a href="#">Cookies Policy</a>.
             </p>
             {error && <p className="auth-error">{error}</p>}
-            <button type="submit" className="auth-btn" disabled={loading}>
+            <button type="submit" className="auth-btn" disabled={!canSubmit}>
               {loading ? 'Please wait...' : 'Sign up'}
             </button>
           </form>

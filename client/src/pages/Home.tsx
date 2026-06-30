@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import Layout from '../components/Layout';
 import PostCard from '../components/PostCard';
 import FeedFooter from '../components/FeedFooter';
@@ -9,21 +9,23 @@ import type { Post } from '../types';
 export default function Home() {
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
+  const location = useLocation();
 
-  useEffect(() => {
-    loadFeed();
-  }, []);
-
-  const loadFeed = async () => {
+  const loadFeed = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await api.get('/posts/feed');
       setPosts(res.data);
     } catch (err) {
       console.log(err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    loadFeed();
+  }, [loadFeed, location.key]);
 
   const handleLikeToggle = (postId: string, liked: boolean) => {
     setPosts((prev) =>
@@ -39,14 +41,8 @@ export default function Home() {
     );
   };
 
-  const handlePostFollow = (authorId: string) => {
-    setPosts((prev) =>
-      prev.map((p) =>
-        (p.author._id || p.author.id) === authorId
-          ? { ...p, isFollowingAuthor: true }
-          : p
-      )
-    );
+  const handlePostFollow = async () => {
+    await loadFeed(true);
   };
 
   return (
@@ -58,7 +54,7 @@ export default function Home() {
           ) : posts.length === 0 ? (
             <div className="empty-state feed-empty">
               <p>Feed is empty</p>
-              <p style={{ marginTop: 8 }}>Follow users or create your first post</p>
+              <p style={{ marginTop: 8 }}>Follow users to see their posts</p>
             </div>
           ) : (
             <>
@@ -67,8 +63,8 @@ export default function Home() {
                   key={post._id}
                   post={post}
                   onLikeToggle={handleLikeToggle}
-                  onFollowToggle={(authorId, following) => {
-                    if (following) handlePostFollow(authorId);
+                  onFollowToggle={(_authorId, following) => {
+                    if (following) handlePostFollow();
                   }}
                   onDelete={(postId) => setPosts((prev) => prev.filter((p) => p._id !== postId))}
                 />

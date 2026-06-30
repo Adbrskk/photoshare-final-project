@@ -5,6 +5,67 @@ import Comment from '../models/Comment';
 import Follow from '../models/Follow';
 import { AuthRequest } from '../middlewares/authMiddleware';
 
+const DISCOVERY_POSTS = 4;
+const FOLLOWING_FEED_LIMIT = 8;
+
+async function pickFeaturedAuthor(viewerId: string) {
+  const rows = await Post.aggregate([
+    { $group: { _id: '$author', count: { $sum: 1 } } },
+    { $sort: { count: -1 } },
+  ]);
+
+  const others = rows.filter((row) => row._id.toString() !== viewerId);
+  if (others.length === 0) return null;
+
+  const withFour = others.filter((row) => row.count >= DISCOVERY_POSTS);
+  const pool = withFour.length > 0 ? withFour : others;
+  const hash = [...viewerId].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+
+  return pool[hash % pool.length]._id;
+}
+
+async function attachPostStats(posts: any[], userId?: string) {
+  return Promise.all(
+    posts.map(async (post) => {
+      const likesCount = await Like.countDocuments({ post: post._id });
+      const commentsCount = await Comment.countDocuments({ post: post._id });
+      const latestComment = await Comment.findOne({ post: post._id })
+        .sort({ createdAt: -1 })
+        .populate('user', 'username');
+
+      let isLiked = false;
+      let isFollowingAuthor = false;
+
+      if (userId) {
+        const like = await Like.findOne({ user: userId, post: post._id });
+        isLiked = !!like;
+
+        if (post.author._id.toString() !== userId) {
+          const follow = await Follow.findOne({
+            follower: userId,
+            following: post.author._id,
+          });
+          isFollowingAuthor = !!follow;
+        }
+      }
+
+      return {
+        ...post.toObject(),
+        likesCount,
+        commentsCount,
+        isLiked,
+        isFollowingAuthor,
+        recentComment: latestComment
+          ? {
+              username: (latestComment.user as any).username,
+              text: latestComment.text,
+            }
+          : null,
+      };
+    })
+  );
+}
+
 export const createPost = async (req: AuthRequest, res: Response) => {
   try {
     const { image, caption } = req.body;
@@ -29,58 +90,30 @@ export const createPost = async (req: AuthRequest, res: Response) => {
 
 export const getFeed = async (req: AuthRequest, res: Response) => {
   try {
-    const userId = req.user?.id;
-    const follows = await Follow.find({ follower: userId });
-    const followingIds = follows.map((f) => f.following);
-    if (userId) followingIds.push(userId as any);
+    const userId = req.user?.id as string;
+    const followCount = await Follow.countDocuments({ follower: userId });
 
-    let posts = await Post.find({ author: { $in: followingIds } })
-      .sort({ createdAt: -1 })
-      .populate('author', 'username avatar fullName');
+    let posts;
 
-    if (posts.length === 0) {
-      posts = await Post.find(userId ? { author: { $ne: userId } } : {})
+    if (followCount === 0) {
+      const featuredAuthorId = await pickFeaturedAuthor(userId);
+      posts = featuredAuthorId
+        ? await Post.find({ author: featuredAuthorId })
+            .sort({ createdAt: -1 })
+            .limit(DISCOVERY_POSTS)
+            .populate('author', 'username avatar fullName')
+        : [];
+    } else {
+      const follows = await Follow.find({ follower: userId });
+      const followingIds = follows.map((f) => f.following);
+
+      posts = await Post.find({ author: { $in: followingIds } })
         .sort({ createdAt: -1 })
-        .limit(30)
+        .limit(FOLLOWING_FEED_LIMIT)
         .populate('author', 'username avatar fullName');
     }
 
-    const postsWithStats = await Promise.all(
-      posts.map(async (post) => {
-        const likesCount = await Like.countDocuments({ post: post._id });
-        const commentsCount = await Comment.countDocuments({ post: post._id });
-        const latestComment = await Comment.findOne({ post: post._id })
-          .sort({ createdAt: -1 })
-          .populate('user', 'username');
-        let isLiked = false;
-        let isFollowingAuthor = false;
-        if (req.user) {
-          const like = await Like.findOne({ user: req.user.id, post: post._id });
-          isLiked = !!like;
-          if (post.author._id.toString() !== req.user.id) {
-            const follow = await Follow.findOne({
-              follower: req.user.id,
-              following: post.author._id,
-            });
-            isFollowingAuthor = !!follow;
-          }
-        }
-        return {
-          ...post.toObject(),
-          likesCount,
-          commentsCount,
-          isLiked,
-          isFollowingAuthor,
-          recentComment: latestComment
-            ? {
-                username: (latestComment.user as any).username,
-                text: latestComment.text,
-              }
-            : null,
-        };
-      })
-    );
-
+    const postsWithStats = await attachPostStats(posts, userId);
     res.json(postsWithStats);
   } catch (err) {
     res.status(500).json({ message: 'Помилка сервера' });

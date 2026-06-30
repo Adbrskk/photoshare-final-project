@@ -9,17 +9,60 @@ const createToken = (id: string) => {
   return jwt.sign({ id }, process.env.JWT_SECRET as string, { expiresIn: '7d' });
 };
 
-export const register = async (req: AuthRequest, res: Response) => {
-  try {
-    const { username, email, password, fullName } = req.body;
+const GMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@gmail\.com$/i;
+const USERNAME_REGEX = /^[a-zA-Z0-9._]{3,30}$/;
 
-    if (!username || !email || !password || !fullName) {
-      return res.status(400).json({ message: 'Заповніть всі поля' });
+export const checkUsername = async (req: AuthRequest, res: Response) => {
+  try {
+    const username = String(req.query.username || '').trim().toLowerCase();
+
+    if (!username) {
+      return res.status(400).json({ message: 'Enter a username' });
     }
 
-    const exists = await User.findOne({ $or: [{ email }, { username }] });
+    if (!USERNAME_REGEX.test(username)) {
+      return res.json({ available: false, message: 'Use 3-30 letters, numbers, dots or underscores' });
+    }
+
+    const exists = await User.findOne({ username });
     if (exists) {
-      return res.status(400).json({ message: 'Користувач вже існує' });
+      return res.json({ available: false, message: 'This username is already taken.' });
+    }
+
+    res.json({ available: true });
+  } catch (err) {
+    console.log(err);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+export const register = async (req: AuthRequest, res: Response) => {
+  try {
+    const username = String(req.body.username || '').trim().toLowerCase();
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const password = req.body.password;
+    const fullName = String(req.body.fullName || '').trim();
+
+    if (!username || !email || !password || !fullName) {
+      return res.status(400).json({ message: 'Fill in all fields' });
+    }
+
+    if (!GMAIL_REGEX.test(email)) {
+      return res.status(400).json({ message: 'Use a Gmail address (example@gmail.com)' });
+    }
+
+    if (!USERNAME_REGEX.test(username)) {
+      return res.status(400).json({ message: 'Username must be 3-30 characters: letters, numbers, dots or underscores' });
+    }
+
+    const emailTaken = await User.findOne({ email });
+    if (emailTaken) {
+      return res.status(400).json({ message: 'This email is already registered' });
+    }
+
+    const usernameTaken = await User.findOne({ username });
+    if (usernameTaken) {
+      return res.status(400).json({ message: 'This username is already taken.' });
     }
 
     const user = await User.create({ username, email, password, fullName });

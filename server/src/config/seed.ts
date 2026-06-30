@@ -56,24 +56,46 @@ const usersData = [
 
 const postsData = [
   { username: 'sashaa', imageId: 1015, caption: "It's golden, Ponyboy!" },
-  { username: 'sashaa', imageId: 1025, caption: 'Sunday mood' },
+  { username: 'sashaa', imageId: 1015, caption: 'Golden leaves' },
+  { username: 'sashaa', imageId: 1015, caption: 'Autumn sky' },
+  { username: 'sashaa', imageId: 1015, caption: 'Yellow birch' },
   { username: 'kenzoere', imageId: 1035, caption: 'Morning in Lisbon' },
   { username: 'kenzoere', imageId: 1043, caption: 'New spot on the map' },
+  { username: 'kenzoere', imageId: 1040, caption: 'City walk' },
+  { username: 'kenzoere', imageId: 1048, caption: 'Late coffee' },
   { username: 'eloears', imageId: 1050, caption: 'Meet Mochi 🐈' },
   { username: 'eloears', imageId: 1062, caption: 'Cozy evening' },
+  { username: 'eloears', imageId: 1060, caption: 'Window light' },
+  { username: 'eloears', imageId: 1068, caption: 'Lazy Sunday' },
   { username: 'lofti232', imageId: 1074, caption: 'Night lights' },
+  { username: 'lofti232', imageId: 1070, caption: 'Downtown' },
+  { username: 'lofti232', imageId: 1078, caption: 'Neon alley' },
+  { username: 'lofti232', imageId: 1080, caption: 'After rain' },
   { username: 'maria_k', imageId: 1084, caption: 'Homemade pasta night' },
-  { username: 'maria_k', imageId: 1090, caption: 'Farmers market finds' },
+  { username: 'maria_k', imageId: 292, caption: 'Farmers market finds' },
+  { username: 'maria_k', imageId: 312, caption: 'Sunday brunch' },
+  { username: 'maria_k', imageId: 431, caption: 'Fresh basil' },
 ];
 
+export const fixBrokenPostImages = async () => {
+  const replacements: Record<number, number> = {
+    1088: 292,
+    1090: 312,
+    1092: 431,
+  };
+
+  for (const [oldId, newId] of Object.entries(replacements)) {
+    const oldUrl = photo(Number(oldId));
+    const newUrl = photo(newId);
+    await Post.updateMany({ image: oldUrl }, { $set: { image: newUrl } });
+  }
+};
+
 export const seedDatabase = async () => {
-  const shouldSeed =
-    process.env.SEED_DB === 'true' || process.env.USE_MEMORY_DB === 'true';
-
-  if (!shouldSeed) return;
-
   const count = await User.countDocuments();
   if (count > 0) return;
+
+  if (process.env.SEED_DB === 'false') return;
 
   console.log('Seeding database...');
 
@@ -111,16 +133,24 @@ export const seedDatabase = async () => {
     { follower: elo._id, following: sashaa._id },
   ]);
 
-  const sashaaPost = await Post.findOne({ author: sashaa._id });
+  const sashaaPosts = await Post.find({ author: sashaa._id }).sort({ createdAt: 1 });
+  const sashaaPost = sashaaPosts[0];
   const kenzoPost = await Post.findOne({ author: kenzo._id });
 
   if (sashaaPost) {
-    await Like.create({ user: demo._id, post: sashaaPost._id });
-    await Like.create({ user: kenzo._id, post: sashaaPost._id });
+    const likers = [demo, kenzo, elo, lofti, byName.maria_k];
+    for (const liker of likers) {
+      await Like.create({ user: liker._id, post: sashaaPost._id });
+    }
     await Comment.create({
       user: kenzo._id,
       post: sashaaPost._id,
       text: 'heyyyyy',
+    });
+    await Comment.create({
+      user: elo._id,
+      post: sashaaPost._id,
+      text: 'So beautiful!',
     });
     await Notification.create({
       recipient: sashaa._id,
@@ -128,6 +158,10 @@ export const seedDatabase = async () => {
       type: 'like',
       post: sashaaPost._id,
     });
+  }
+
+  for (const post of sashaaPosts.slice(1)) {
+    await Like.create({ user: demo._id, post: post._id });
   }
 
   if (kenzoPost) {
