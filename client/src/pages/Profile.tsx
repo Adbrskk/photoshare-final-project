@@ -4,6 +4,7 @@ import Layout from '../components/Layout';
 import Avatar from '../components/Avatar';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
+import { usePostModal } from '../context/PostModalContext';
 import type { User, Post } from '../types';
 
 type ListType = 'followers' | 'following' | null;
@@ -11,6 +12,7 @@ type ListType = 'followers' | 'following' | null;
 export default function Profile() {
   const { username } = useParams();
   const { user: currentUser } = useAuth();
+  const { openPost } = usePostModal();
   const navigate = useNavigate();
   const [profile, setProfile] = useState<User | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
@@ -151,9 +153,14 @@ export default function Profile() {
 
         <div className="profile-grid">
           {posts.map((post) => (
-            <Link key={post._id} to={`/post/${post._id}`} className="profile-grid-item">
+            <button
+              key={post._id}
+              type="button"
+              className="profile-grid-item"
+              onClick={() => openPost(post._id)}
+            >
               <img src={post.image} alt="" />
-            </Link>
+            </button>
           ))}
         </div>
       </div>

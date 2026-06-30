@@ -5,6 +5,7 @@ export interface User {
   email: string;
   fullName: string;
   bio?: string;
+  website?: string;
   avatar?: string;
   postsCount?: number;
   followersCount?: number;

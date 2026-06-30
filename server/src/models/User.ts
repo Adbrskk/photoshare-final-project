@@ -7,6 +7,7 @@ export interface IUser extends Document {
   password: string;
   fullName: string;
   bio?: string;
+  website?: string;
   avatar?: string;
   resetToken?: string;
   resetTokenExpiry?: Date;
@@ -19,7 +20,8 @@ const userSchema = new Schema<IUser>(
     email: { type: String, required: true, unique: true, lowercase: true },
     password: { type: String, required: true, minlength: 6 },
     fullName: { type: String, required: true },
-    bio: { type: String, default: '' },
+    bio: { type: String, default: '', maxlength: 150 },
+    website: { type: String, default: '' },
     avatar: { type: String, default: '' },
     resetToken: { type: String },
     resetTokenExpiry: { type: Date },

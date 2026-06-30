@@ -143,12 +143,27 @@ export const getPost = async (req: AuthRequest, res: Response) => {
       .sort({ createdAt: -1 });
 
     let isLiked = false;
+    let isFollowingAuthor = false;
     if (req.user) {
       const like = await Like.findOne({ user: req.user.id, post: post._id });
       isLiked = !!like;
+      if (post.author._id.toString() !== req.user.id) {
+        const follow = await Follow.findOne({
+          follower: req.user.id,
+          following: post.author._id,
+        });
+        isFollowingAuthor = !!follow;
+      }
     }
 
-    res.json({ ...post.toObject(), likesCount, comments, isLiked });
+    res.json({
+      ...post.toObject(),
+      likesCount,
+      commentsCount: comments.length,
+      comments,
+      isLiked,
+      isFollowingAuthor,
+    });
   } catch (err) {
     res.status(500).json({ message: 'Помилка сервера' });
   }

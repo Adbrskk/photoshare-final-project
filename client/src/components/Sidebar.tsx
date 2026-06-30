@@ -2,14 +2,13 @@ import { useEffect, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationsContext';
+import { useSearch } from '../context/SearchContext';
+import { useMessagesBadge } from '../context/MessagesContext';
 import Avatar from './Avatar';
 
-const navItems = [
-  { to: '/', label: 'Home', icon: 'icon-home', filled: 'icon-home-filled' },
-  { to: '/search', label: 'Search', icon: 'icon-search', filled: 'icon-search-filled' },
+const routeItems = [
   { to: '/explore', label: 'Explore', icon: 'icon-explore', filled: 'icon-explore-filled' },
   { to: '/messages', label: 'Messages', icon: 'icon-messages', filled: 'icon-messages-filled' },
-  { to: '/create', label: 'Create', icon: 'icon-createpost', filled: 'icon-createpost' },
 ];
 
 function SidebarIcon({ icon, filled, active }: { icon: string; filled: string; active: boolean }) {
@@ -31,8 +30,21 @@ function SidebarIcon({ icon, filled, active }: { icon: string; filled: string; a
 
 export default function Sidebar() {
   const { user, logout } = useAuth();
-  const { isOpen: notificationsOpen, toggle: toggleNotifications } = useNotifications();
+  const { isOpen: notificationsOpen, toggle: toggleNotifications, close: closeNotifications } =
+    useNotifications();
+  const { isOpen: searchOpen, toggle: toggleSearch, close: closeSearch } = useSearch();
+  const { unreadCount } = useMessagesBadge();
   const navigate = useNavigate();
+
+  const handleSearchToggle = () => {
+    if (!searchOpen) closeNotifications();
+    toggleSearch();
+  };
+
+  const handleNotificationsToggle = () => {
+    if (!notificationsOpen) closeSearch();
+    toggleNotifications();
+  };
 
   return (
     <>
@@ -40,28 +52,62 @@ export default function Sidebar() {
         <NavLink to="/" className="sidebar-logo-link">
           <img src="/img/ichgra-2.png" alt="ICHGRAM" className="sidebar-logo-img" />
         </NavLink>
+
         <ul className="sidebar-nav">
-          {navItems.map((item) => (
+          <li>
+            <NavLink
+              to="/"
+              end
+              className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
+            >
+              {({ isActive }) => (
+                <>
+                  <SidebarIcon icon="icon-home" filled="icon-home-filled" active={isActive} />
+                  <span>Home</span>
+                </>
+              )}
+            </NavLink>
+          </li>
+
+          <li>
+            <button
+              type="button"
+              className={`sidebar-link sidebar-link-btn ${searchOpen ? 'active' : ''}`}
+              onClick={handleSearchToggle}
+            >
+              <SidebarIcon icon="icon-search" filled="icon-search-filled" active={searchOpen} />
+              <span>Search</span>
+            </button>
+          </li>
+
+          {routeItems.slice(0, 2).map((item) => (
             <li key={item.to}>
               <NavLink
                 to={item.to}
                 className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
-                end={item.to === '/'}
               >
                 {({ isActive }) => (
                   <>
                     <SidebarIcon icon={item.icon} filled={item.filled} active={isActive} />
-                    <span>{item.label}</span>
+                    <span className="sidebar-link-text">
+                      {item.label}
+                      {item.to === '/messages' && unreadCount > 0 && (
+                        <span className="sidebar-badge sidebar-badge--label">
+                          {unreadCount > 9 ? '9+' : unreadCount}
+                        </span>
+                      )}
+                    </span>
                   </>
                 )}
               </NavLink>
             </li>
           ))}
+
           <li>
             <button
               type="button"
               className={`sidebar-link sidebar-link-btn ${notificationsOpen ? 'active' : ''}`}
-              onClick={toggleNotifications}
+              onClick={handleNotificationsToggle}
             >
               <SidebarIcon
                 icon="icon-notification"
@@ -71,7 +117,22 @@ export default function Sidebar() {
               <span>Notifications</span>
             </button>
           </li>
+
           <li>
+            <NavLink
+              to="/create"
+              className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
+            >
+              {({ isActive }) => (
+                <>
+                  <SidebarIcon icon="icon-createpost" filled="icon-createpost" active={isActive} />
+                  <span>Create</span>
+                </>
+              )}
+            </NavLink>
+          </li>
+
+          <li className="sidebar-nav-profile">
             <NavLink
               to={`/profile/${user?.username}`}
               className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
@@ -81,6 +142,7 @@ export default function Sidebar() {
             </NavLink>
           </li>
         </ul>
+
         <div className="sidebar-bottom">
           <button
             type="button"
@@ -97,15 +159,39 @@ export default function Sidebar() {
 
       <nav className="mobile-nav">
         <ul>
-          {navItems.slice(0, 4).map((item) => (
-            <li key={item.to}>
-              <NavLink to={item.to} end={item.to === '/'}>
-                <img src={`/img/sidebar/${item.icon}.svg`} alt="" width={24} />
-              </NavLink>
-            </li>
-          ))}
           <li>
-            <button type="button" className="mobile-nav-btn" onClick={toggleNotifications}>
+            <NavLink to="/" end>
+              <img src="/img/sidebar/icon-home.svg" alt="" width={24} />
+            </NavLink>
+          </li>
+          <li>
+            <button type="button" className="mobile-nav-btn" onClick={handleSearchToggle}>
+              <img
+                src={`/img/sidebar/${searchOpen ? 'icon-search-filled' : 'icon-search'}.svg`}
+                alt="Search"
+                width={24}
+              />
+            </button>
+          </li>
+          <li>
+            <NavLink to="/explore">
+              <img src="/img/sidebar/icon-explore.svg" alt="" width={24} />
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/messages" className="mobile-nav-messages">
+              <span className="sidebar-icon-wrap">
+                <img src="/img/sidebar/icon-messages.svg" alt="" width={24} />
+                {unreadCount > 0 && (
+                  <span className="sidebar-badge sidebar-badge--mobile">
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                )}
+              </span>
+            </NavLink>
+          </li>
+          <li>
+            <button type="button" className="mobile-nav-btn" onClick={handleNotificationsToggle}>
               <img
                 src={`/img/sidebar/${notificationsOpen ? 'icon-notification-filled' : 'icon-notification'}.svg`}
                 alt="Notifications"

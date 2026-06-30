@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import Layout from '../components/Layout';
 import api from '../api/axios';
+import { usePostModal } from '../context/PostModalContext';
 import type { Post } from '../types';
 
 export default function Explore() {
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
+  const { openPost } = usePostModal();
 
   useEffect(() => {
     api
@@ -23,9 +24,14 @@ export default function Explore() {
       ) : (
         <div className="explore-grid">
           {posts.map((post) => (
-            <Link key={post._id} to={`/post/${post._id}`} className="explore-item">
+            <button
+              key={post._id}
+              type="button"
+              className="explore-item"
+              onClick={() => openPost(post._id)}
+            >
               <img src={post.image} alt="" />
-            </Link>
+            </button>
           ))}
         </div>
       )}

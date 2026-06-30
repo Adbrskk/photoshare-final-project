@@ -2,6 +2,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import Avatar from './Avatar';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
+import { usePostModal } from '../context/PostModalContext';
 import type { Post } from '../types';
 
 interface PostCardProps {
@@ -29,6 +30,7 @@ function truncateText(text: string, max: number) {
 
 export default function PostCard({ post, onLikeToggle, onFollowToggle, onDelete }: PostCardProps) {
   const { user } = useAuth();
+  const { openPost } = usePostModal();
   const navigate = useNavigate();
   const authorId = post.author._id || post.author.id || '';
   const isOwnPost = (user?._id || user?.id) === authorId;
@@ -95,9 +97,14 @@ export default function PostCard({ post, onLikeToggle, onFollowToggle, onDelete 
         </div>
       </div>
 
-      <Link to={`/post/${post._id}`} className="post-image-wrap">
+      <button
+        type="button"
+        className="post-image-wrap post-image-btn"
+        onClick={() => openPost(post._id)}
+        aria-label="Open post"
+      >
         <img src={post.image} alt="" className="post-image" />
-      </Link>
+      </button>
 
       <div className="post-actions">
         <div className="post-actions-left">
@@ -108,9 +115,14 @@ export default function PostCard({ post, onLikeToggle, onFollowToggle, onDelete 
               className="action-icon"
             />
           </button>
-          <Link to={`/post/${post._id}`} className="action-btn" aria-label="Comment">
+          <button
+            type="button"
+            className="action-btn"
+            aria-label="Comment"
+            onClick={() => openPost(post._id)}
+          >
             <img src="/img/comments-icon.svg" alt="" className="action-icon" />
-          </Link>
+          </button>
         </div>
       </div>
 
@@ -127,20 +139,20 @@ export default function PostCard({ post, onLikeToggle, onFollowToggle, onDelete 
 
       {post.recentComment && (
         <div className="post-comment-preview">
-          <Link to={`/post/${post._id}`}>
+          <button type="button" className="post-comment-preview-btn" onClick={() => openPost(post._id)}>
             <strong>{post.recentComment.username}</strong>{' '}
             {truncateText(post.recentComment.text, 24)}
             {post.recentComment.text.length > 24 && (
               <span className="post-comment-more"> more</span>
             )}
-          </Link>
+          </button>
         </div>
       )}
 
       {(post.commentsCount ?? 0) > 0 && (
-        <Link to={`/post/${post._id}`} className="post-view-comments">
+        <button type="button" className="post-view-comments" onClick={() => openPost(post._id)}>
           View all comments ({post.commentsCount})
-        </Link>
+        </button>
       )}
     </article>
   );

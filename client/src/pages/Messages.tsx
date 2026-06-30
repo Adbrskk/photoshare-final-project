@@ -1,19 +1,51 @@
 import { useEffect, useState, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { io, Socket } from 'socket.io-client';
 import Layout from '../components/Layout';
+import FeedFooter from '../components/FeedFooter';
 import Avatar from '../components/Avatar';
 import { useAuth } from '../context/AuthContext';
+import { useMessagesBadge } from '../context/MessagesContext';
 import api from '../api/axios';
 import type { Message, User } from '../types';
 
 interface Conversation {
   user: User;
   lastMessage: Message;
+  unreadCount?: number;
+}
+
+function timeAgoShort(date: string) {
+  const days = Math.floor((Date.now() - new Date(date).getTime()) / 86400000);
+  if (days < 7) return days <= 1 ? '1 d' : `${days} d`;
+  const weeks = Math.floor(days / 7);
+  return weeks === 1 ? '1 wk' : `${weeks} wk`;
+}
+
+function formatChatDate(date: string) {
+  return new Date(date).toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  });
+}
+
+function sameDay(a: string, b: string) {
+  const da = new Date(a);
+  const db = new Date(b);
+  return (
+    da.getFullYear() === db.getFullYear() &&
+    da.getMonth() === db.getMonth() &&
+    da.getDate() === db.getDate()
+  );
 }
 
 export default function Messages() {
   const { token, user } = useAuth();
+  const { refreshUnread } = useMessagesBadge();
   const [searchParams] = useSearchParams();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeUser, setActiveUser] = useState<User | null>(null);
@@ -22,8 +54,13 @@ export default function Messages() {
   const socketRef = useRef<Socket | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
+  const loadConversations = async () => {
+    const res = await api.get('/messages/conversations');
+    setConversations(res.data);
+  };
+
   useEffect(() => {
-    api.get('/messages/conversations').then((res) => setConversations(res.data)).catch(console.log);
+    loadConversations().catch(console.log);
   }, []);
 
   useEffect(() => {
@@ -32,9 +69,7 @@ export default function Messages() {
 
     const load = async () => {
       const userRes = await api.get(`/users/${userId}`);
-      setActiveUser(userRes.data);
-      const msgRes = await api.get(`/messages/${userId}`);
-      setMessages(msgRes.data);
+      await openChat(userRes.data);
     };
 
     load().catch(console.log);
@@ -59,18 +94,14 @@ export default function Messages() {
         });
       }
 
-      setConversations((prev) => {
-        const chatUser = senderId === myId ? msg.receiver : msg.sender;
-        const chatUserId = chatUser._id || chatUser.id;
-        const filtered = prev.filter((c) => (c.user._id || c.user.id) !== chatUserId);
-        return [{ user: chatUser, lastMessage: msg }, ...filtered];
-      });
+      loadConversations().catch(console.log);
+      refreshUnread();
     });
 
     return () => {
       socket.disconnect();
     };
-  }, [token, activeUser, user]);
+  }, [token, activeUser, user, refreshUnread]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -80,78 +111,135 @@ export default function Messages() {
     setActiveUser(chatUser);
     const res = await api.get(`/messages/${chatUser._id || chatUser.id}`);
     setMessages(res.data);
+    await loadConversations();
+    await refreshUnread();
   };
 
   const sendMessage = () => {
     if (!text.trim() || !activeUser || !socketRef.current) return;
 
-    const msgText = text.trim();
     socketRef.current.emit('message', {
       receiverId: activeUser._id || activeUser.id,
-      text: msgText,
+      text: text.trim(),
     });
     setText('');
   };
 
   return (
     <Layout>
-      <div className="messages-layout">
-        <div className="conversations-list">
-          {conversations.length === 0 ? (
-            <div className="empty-state" style={{ padding: 20 }}>Немає повідомлень</div>
-          ) : (
-            conversations.map((c) => (
-              <div
-                key={c.user._id || c.user.id}
-                className={`conversation-item ${activeUser?._id === c.user._id ? 'active' : ''}`}
-                onClick={() => openChat(c.user)}
-              >
-                <Avatar src={c.user.avatar} username={c.user.username} size={44} />
-                <div>
-                  <div className="suggestion-username">{c.user.username}</div>
-                  <div className="suggestion-name" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 200 }}>
-                    {c.lastMessage.text}
-                  </div>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-
-        <div className="chat-area">
-          {activeUser ? (
-            <>
-              <div className="chat-header">{activeUser.username}</div>
-              <div className="chat-messages">
-                {messages.map((m) => {
-                  const isOwn = (m.sender._id || m.sender.id) === (user?._id || user?.id);
-                  return (
-                    <div key={m._id} className={`chat-message ${isOwn ? 'own' : ''}`}>
-                      <span className="bubble">{m.text}</span>
+      <div className="messages-page">
+        <div className="messages-layout">
+          <div className="conversations-list">
+            <div className="conversations-header">{user?.username}</div>
+            {conversations.length === 0 ? (
+              <div className="empty-state conversations-empty">No messages yet</div>
+            ) : (
+              conversations.map((c) => {
+                const isActive =
+                  activeUser?._id === c.user._id || activeUser?.id === c.user.id;
+                return (
+                  <button
+                    key={c.user._id || c.user.id}
+                    type="button"
+                    className={`conversation-item ${isActive ? 'active' : ''}`}
+                    onClick={() => openChat(c.user)}
+                  >
+                    <Avatar src={c.user.avatar} username={c.user.username} size={56} />
+                    <div className="conversation-info">
+                      <div className="conversation-top">
+                        <span className="conversation-username">{c.user.username}</span>
+                        {(c.unreadCount ?? 0) > 0 && (
+                          <span className="conversation-unread-dot" />
+                        )}
+                      </div>
+                      <div className="conversation-preview">
+                        {c.user.username} sent a message. ·{' '}
+                        {timeAgoShort(c.lastMessage.createdAt)}
+                      </div>
                     </div>
-                  );
-                })}
-                <div ref={messagesEndRef} />
+                  </button>
+                );
+              })
+            )}
+          </div>
+
+          <div className="chat-area">
+            {activeUser ? (
+              <>
+                <div className="chat-header">
+                  <Avatar src={activeUser.avatar} username={activeUser.username} size={28} />
+                  <span>{activeUser.username}</span>
+                </div>
+
+                <div className="chat-messages">
+                  <div className="chat-profile-intro">
+                    <Avatar src={activeUser.avatar} username={activeUser.username} size={96} />
+                    <div className="chat-profile-name">{activeUser.username}</div>
+                    <div className="chat-profile-meta">
+                      {activeUser.username} · ICHgram
+                    </div>
+                    <Link
+                      to={`/profile/${activeUser.username}`}
+                      className="chat-view-profile-btn"
+                    >
+                      View profile
+                    </Link>
+                  </div>
+
+                  {messages.map((m, index) => {
+                    const isOwn = (m.sender._id || m.sender.id) === (user?._id || user?.id);
+                    const showDate =
+                      index === 0 ||
+                      !sameDay(m.createdAt, messages[index - 1].createdAt);
+
+                    return (
+                      <div key={m._id}>
+                        {showDate && (
+                          <div className="chat-date-separator">
+                            {formatChatDate(m.createdAt)}
+                          </div>
+                        )}
+                        <div className={`chat-message-row ${isOwn ? 'own' : ''}`}>
+                          {!isOwn && (
+                            <Avatar
+                              src={m.sender.avatar}
+                              username={m.sender.username}
+                              size={28}
+                            />
+                          )}
+                          <span className="chat-bubble">{m.text}</span>
+                          {isOwn && (
+                            <Avatar
+                              src={m.sender.avatar}
+                              username={m.sender.username}
+                              size={28}
+                            />
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                  <div ref={messagesEndRef} />
+                </div>
+
+                <div className="chat-input-wrap">
+                  <input
+                    className="chat-input"
+                    placeholder="Write message"
+                    value={text}
+                    onChange={(e) => setText(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
+                  />
+                </div>
+              </>
+            ) : (
+              <div className="chat-empty">
+                <p>Select a conversation to start messaging</p>
               </div>
-              <div className="chat-input-wrap">
-                <input
-                  className="chat-input"
-                  placeholder="Напишіть повідомлення..."
-                  value={text}
-                  onChange={(e) => setText(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
-                />
-                <button type="button" className="follow-btn" onClick={sendMessage}>
-                  Надіслати
-                </button>
-              </div>
-            </>
-          ) : (
-            <div className="empty-state" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              Оберіть чат
-            </div>
-          )}
+            )}
+          </div>
         </div>
+        <FeedFooter />
       </div>
     </Layout>
   );

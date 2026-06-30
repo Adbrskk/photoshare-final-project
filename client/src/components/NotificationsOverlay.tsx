@@ -26,12 +26,12 @@ export default function NotificationsOverlay() {
 
   return (
     <div
-      className={`notifications-overlay ${visible ? 'notifications-overlay--open' : ''}`}
+      className={`side-overlay notifications-overlay ${visible ? 'side-overlay--open notifications-overlay--open' : ''}`}
       role="presentation"
     >
       <button
         type="button"
-        className="notifications-scrim"
+        className="side-scrim notifications-scrim"
         aria-label="Close notifications"
         onClick={close}
       />

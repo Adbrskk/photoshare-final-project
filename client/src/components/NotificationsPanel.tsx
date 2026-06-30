@@ -23,8 +23,8 @@ function timeAgo(date: string) {
 
 export default function NotificationsPanel({ notifications, loading, onClose }: NotificationsPanelProps) {
   return (
-    <aside className="notifications-panel" role="dialog" aria-label="Notifications">
-      <div className="notifications-panel-header">Notifications</div>
+    <aside className="side-panel notifications-panel" role="dialog" aria-label="Notifications">
+      <div className="side-panel-header notifications-panel-header">Notifications</div>
       {loading ? (
         <div className="loading">Loading...</div>
       ) : notifications.length === 0 ? (

@@ -33,18 +33,25 @@ export const getProfile = async (req: AuthRequest, res: Response) => {
 
 export const updateProfile = async (req: AuthRequest, res: Response) => {
   try {
-    const { fullName, bio, avatar, username } = req.body;
+    const { fullName, bio, avatar, username, website } = req.body;
     const user = await User.findById(req.user?.id);
 
     if (!user) return res.status(404).json({ message: 'Не знайдено' });
 
     if (fullName) user.fullName = fullName;
-    if (bio !== undefined) user.bio = bio;
+    if (bio !== undefined) {
+      if (String(bio).length > 150) {
+        return res.status(400).json({ message: 'About must be 150 characters or less' });
+      }
+      user.bio = bio;
+    }
+    if (website !== undefined) user.website = String(website).trim();
     if (avatar) user.avatar = avatar;
     if (username) {
-      const taken = await User.findOne({ username, _id: { $ne: user._id } });
-      if (taken) return res.status(400).json({ message: 'Username вже зайнятий' });
-      user.username = username;
+      const normalized = String(username).trim().toLowerCase();
+      const taken = await User.findOne({ username: normalized, _id: { $ne: user._id } });
+      if (taken) return res.status(400).json({ message: 'This username is already taken.' });
+      user.username = normalized;
     }
 
     await user.save();

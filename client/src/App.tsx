@@ -5,12 +5,12 @@ import Register from './pages/Register';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
 import Home from './pages/Home';
-import Search from './pages/Search';
+import SearchRedirect from './pages/SearchRedirect';
 import Explore from './pages/Explore';
 import Profile from './pages/Profile';
 import EditProfile from './pages/EditProfile';
 import CreatePost from './pages/CreatePost';
-import PostDetail from './pages/PostDetail';
+import PostModalRedirect from './pages/PostModalRedirect';
 import NotificationsRedirect from './pages/NotificationsRedirect';
 import Messages from './pages/Messages';
 
@@ -39,14 +39,14 @@ export default function App() {
       <Route path="/reset-password/:token" element={<PublicRoute><ResetPassword /></PublicRoute>} />
 
       <Route path="/" element={<PrivateRoute><Home /></PrivateRoute>} />
-      <Route path="/search" element={<PrivateRoute><Search /></PrivateRoute>} />
+      <Route path="/search" element={<PrivateRoute><SearchRedirect /></PrivateRoute>} />
       <Route path="/explore" element={<PrivateRoute><Explore /></PrivateRoute>} />
       <Route path="/messages" element={<PrivateRoute><Messages /></PrivateRoute>} />
       <Route path="/notifications" element={<PrivateRoute><NotificationsRedirect /></PrivateRoute>} />
       <Route path="/create" element={<PrivateRoute><CreatePost /></PrivateRoute>} />
       <Route path="/edit-profile" element={<PrivateRoute><EditProfile /></PrivateRoute>} />
       <Route path="/profile/:username" element={<PrivateRoute><Profile /></PrivateRoute>} />
-      <Route path="/post/:id" element={<PrivateRoute><PostDetail /></PrivateRoute>} />
+      <Route path="/post/:id" element={<PrivateRoute><PostModalRedirect /></PrivateRoute>} />
     </Routes>
   );
 }

@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import Sidebar from './Sidebar';
 import NotificationsOverlay from './NotificationsOverlay';
+import SearchOverlay from './SearchOverlay';
+import PostModalOverlay from './PostModalOverlay';
 
 interface LayoutProps {
   children: ReactNode;
@@ -18,7 +20,9 @@ export default function Layout({ children, withSuggestions, suggestions }: Layou
           <aside className="feed-suggestions">{suggestions}</aside>
         )}
       </main>
+      <SearchOverlay />
       <NotificationsOverlay />
+      <PostModalOverlay />
     </div>
   );
 }
