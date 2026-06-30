@@ -22,6 +22,7 @@ export interface Post {
   isLiked?: boolean;
   isFollowingAuthor?: boolean;
   createdAt: string;
+  recentComment?: { username: string; text: string } | null;
 }
 
 export interface Comment {

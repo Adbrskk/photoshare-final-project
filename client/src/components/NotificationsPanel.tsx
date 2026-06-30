@@ -5,6 +5,7 @@ import type { Notification } from '../types';
 interface NotificationsPanelProps {
   notifications: Notification[];
   loading: boolean;
+  onClose: () => void;
 }
 
 function getText(n: Notification) {
@@ -20,9 +21,9 @@ function timeAgo(date: string) {
   return `${days} d`;
 }
 
-export default function NotificationsPanel({ notifications, loading }: NotificationsPanelProps) {
+export default function NotificationsPanel({ notifications, loading, onClose }: NotificationsPanelProps) {
   return (
-    <aside className="notifications-panel">
+    <aside className="notifications-panel" role="dialog" aria-label="Notifications">
       <div className="notifications-panel-header">Notifications</div>
       {loading ? (
         <div className="loading">Loading...</div>
@@ -33,11 +34,15 @@ export default function NotificationsPanel({ notifications, loading }: Notificat
           <div className="notifications-section-title">New</div>
           {notifications.map((n) => (
             <div key={n._id} className={`notification-item ${!n.read ? 'unread' : ''}`}>
-              <Link to={`/profile/${n.sender.username}`}>
+              <Link to={`/profile/${n.sender.username}`} onClick={onClose}>
                 <Avatar src={n.sender.avatar} username={n.sender.username} size={44} />
               </Link>
               <div className="notification-text">
-                <Link to={`/profile/${n.sender.username}`} className="notification-username">
+                <Link
+                  to={`/profile/${n.sender.username}`}
+                  className="notification-username"
+                  onClick={onClose}
+                >
                   {n.sender.username}
                 </Link>{' '}
                 {getText(n)}{' '}

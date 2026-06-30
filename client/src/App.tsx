@@ -11,7 +11,7 @@ import Profile from './pages/Profile';
 import EditProfile from './pages/EditProfile';
 import CreatePost from './pages/CreatePost';
 import PostDetail from './pages/PostDetail';
-import Notifications from './pages/Notifications';
+import NotificationsRedirect from './pages/NotificationsRedirect';
 import Messages from './pages/Messages';
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
@@ -42,7 +42,7 @@ export default function App() {
       <Route path="/search" element={<PrivateRoute><Search /></PrivateRoute>} />
       <Route path="/explore" element={<PrivateRoute><Explore /></PrivateRoute>} />
       <Route path="/messages" element={<PrivateRoute><Messages /></PrivateRoute>} />
-      <Route path="/notifications" element={<PrivateRoute><Notifications /></PrivateRoute>} />
+      <Route path="/notifications" element={<PrivateRoute><NotificationsRedirect /></PrivateRoute>} />
       <Route path="/create" element={<PrivateRoute><CreatePost /></PrivateRoute>} />
       <Route path="/edit-profile" element={<PrivateRoute><EditProfile /></PrivateRoute>} />
       <Route path="/profile/:username" element={<PrivateRoute><Profile /></PrivateRoute>} />

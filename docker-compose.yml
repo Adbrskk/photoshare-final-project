@@ -1,0 +1,11 @@
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - photoshare-mongo:/data/db
+
+volumes:
+  photoshare-mongo:

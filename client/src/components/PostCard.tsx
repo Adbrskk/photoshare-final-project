@@ -15,6 +15,18 @@ function formatLikes(n: number) {
   return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 }
 
+function timeAgo(date: string) {
+  const days = Math.floor((Date.now() - new Date(date).getTime()) / 86400000);
+  if (days < 7) return days <= 1 ? '1 d' : `${days} d`;
+  const weeks = Math.floor(days / 7);
+  return weeks === 1 ? '1 wk' : `${weeks} wk`;
+}
+
+function truncateText(text: string, max: number) {
+  if (text.length <= max) return text;
+  return `${text.slice(0, max).trim()}...`;
+}
+
 export default function PostCard({ post, onLikeToggle, onFollowToggle, onDelete }: PostCardProps) {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -40,15 +52,6 @@ export default function PostCard({ post, onLikeToggle, onFollowToggle, onDelete 
     }
   };
 
-  const handleShare = async () => {
-    const url = `${window.location.origin}/post/${post._id}`;
-    try {
-      await navigator.clipboard.writeText(url);
-    } catch {
-      window.prompt('Copy link:', url);
-    }
-  };
-
   const handleDelete = async () => {
     if (!window.confirm('Delete this post?')) return;
     try {
@@ -63,25 +66,33 @@ export default function PostCard({ post, onLikeToggle, onFollowToggle, onDelete 
   return (
     <article className="post-card">
       <div className="post-header">
-        <div className="post-header-left">
-          <Link to={`/profile/${post.author.username}`}>
-            <Avatar src={post.author.avatar} username={post.author.username} size={32} />
-          </Link>
+        <Link to={`/profile/${post.author.username}`} className="post-header-avatar">
+          <Avatar src={post.author.avatar} username={post.author.username} size={32} />
+        </Link>
+        <div className="post-header-meta">
           <Link to={`/profile/${post.author.username}`} className="post-username">
             {post.author.username}
           </Link>
+          <span className="post-header-sep">·</span>
+          <span className="post-time">{timeAgo(post.createdAt)}</span>
+          {isOwnPost ? (
+            <>
+              <span className="post-header-sep">·</span>
+              <button type="button" className="post-follow-inline" onClick={handleDelete}>
+                Delete
+              </button>
+            </>
+          ) : (
+            !post.isFollowingAuthor && (
+              <>
+                <span className="post-header-sep">·</span>
+                <button type="button" className="post-follow-inline" onClick={handleFollow}>
+                  Follow
+                </button>
+              </>
+            )
+          )}
         </div>
-        {isOwnPost ? (
-          <button type="button" className="post-follow-btn" onClick={handleDelete}>
-            Delete
-          </button>
-        ) : (
-          !post.isFollowingAuthor && (
-            <button type="button" className="post-follow-btn" onClick={handleFollow}>
-              Follow
-            </button>
-          )
-        )}
       </div>
 
       <Link to={`/post/${post._id}`} className="post-image-wrap">
@@ -90,12 +101,7 @@ export default function PostCard({ post, onLikeToggle, onFollowToggle, onDelete 
 
       <div className="post-actions">
         <div className="post-actions-left">
-          <button
-            type="button"
-            className="action-btn"
-            onClick={handleLike}
-            aria-label="Like"
-          >
+          <button type="button" className="action-btn" onClick={handleLike} aria-label="Like">
             <img
               src={post.isLiked ? '/img/heart-fill.svg' : '/img/heart.svg'}
               alt=""
@@ -105,21 +111,36 @@ export default function PostCard({ post, onLikeToggle, onFollowToggle, onDelete 
           <Link to={`/post/${post._id}`} className="action-btn" aria-label="Comment">
             <img src="/img/comments-icon.svg" alt="" className="action-icon" />
           </Link>
-          <button type="button" className="action-btn" aria-label="Share" onClick={handleShare}>
-            <img src="/img/like-con.svg" alt="" className="action-icon" />
-          </button>
         </div>
       </div>
 
-      {post.likesCount !== undefined && post.likesCount > 0 && (
-        <div className="post-likes">{formatLikes(post.likesCount)} likes</div>
-      )}
+      <div className="post-likes">{formatLikes(post.likesCount || 0)} likes</div>
 
       {post.caption && (
         <div className="post-caption">
-          <strong>{post.author.username}</strong>
-          {post.caption}
+          <Link to={`/profile/${post.author.username}`} className="post-caption-user">
+            {post.author.username}
+          </Link>
+          <em>{post.caption}</em>
         </div>
+      )}
+
+      {post.recentComment && (
+        <div className="post-comment-preview">
+          <Link to={`/post/${post._id}`}>
+            <strong>{post.recentComment.username}</strong>{' '}
+            {truncateText(post.recentComment.text, 24)}
+            {post.recentComment.text.length > 24 && (
+              <span className="post-comment-more"> more</span>
+            )}
+          </Link>
+        </div>
+      )}
+
+      {(post.commentsCount ?? 0) > 0 && (
+        <Link to={`/post/${post._id}`} className="post-view-comments">
+          View all comments ({post.commentsCount})
+        </Link>
       )}
     </article>
   );

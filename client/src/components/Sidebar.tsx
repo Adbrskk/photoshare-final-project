@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useNotifications } from '../context/NotificationsContext';
 import Avatar from './Avatar';
 
 const navItems = [
@@ -8,7 +9,6 @@ const navItems = [
   { to: '/search', label: 'Search', icon: 'icon-search', filled: 'icon-search-filled' },
   { to: '/explore', label: 'Explore', icon: 'icon-explore', filled: 'icon-explore-filled' },
   { to: '/messages', label: 'Messages', icon: 'icon-messages', filled: 'icon-messages-filled' },
-  { to: '/notifications', label: 'Notifications', icon: 'icon-notification', filled: 'icon-notification-filled' },
   { to: '/create', label: 'Create', icon: 'icon-createpost', filled: 'icon-createpost' },
 ];
 
@@ -31,6 +31,7 @@ function SidebarIcon({ icon, filled, active }: { icon: string; filled: string; a
 
 export default function Sidebar() {
   const { user, logout } = useAuth();
+  const { isOpen: notificationsOpen, toggle: toggleNotifications } = useNotifications();
   const navigate = useNavigate();
 
   return (
@@ -57,6 +58,20 @@ export default function Sidebar() {
             </li>
           ))}
           <li>
+            <button
+              type="button"
+              className={`sidebar-link sidebar-link-btn ${notificationsOpen ? 'active' : ''}`}
+              onClick={toggleNotifications}
+            >
+              <SidebarIcon
+                icon="icon-notification"
+                filled="icon-notification-filled"
+                active={notificationsOpen}
+              />
+              <span>Notifications</span>
+            </button>
+          </li>
+          <li>
             <NavLink
               to={`/profile/${user?.username}`}
               className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
@@ -82,13 +97,27 @@ export default function Sidebar() {
 
       <nav className="mobile-nav">
         <ul>
-          {navItems.slice(0, 5).map((item) => (
+          {navItems.slice(0, 4).map((item) => (
             <li key={item.to}>
               <NavLink to={item.to} end={item.to === '/'}>
                 <img src={`/img/sidebar/${item.icon}.svg`} alt="" width={24} />
               </NavLink>
             </li>
           ))}
+          <li>
+            <button type="button" className="mobile-nav-btn" onClick={toggleNotifications}>
+              <img
+                src={`/img/sidebar/${notificationsOpen ? 'icon-notification-filled' : 'icon-notification'}.svg`}
+                alt="Notifications"
+                width={24}
+              />
+            </button>
+          </li>
+          <li>
+            <NavLink to="/create">
+              <img src="/img/sidebar/icon-createpost.svg" alt="" width={24} />
+            </NavLink>
+          </li>
           <li>
             <NavLink to={`/profile/${user?.username}`}>
               <Avatar src={user?.avatar} username={user?.username} size={24} />

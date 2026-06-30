@@ -49,6 +49,9 @@ export const getFeed = async (req: AuthRequest, res: Response) => {
       posts.map(async (post) => {
         const likesCount = await Like.countDocuments({ post: post._id });
         const commentsCount = await Comment.countDocuments({ post: post._id });
+        const latestComment = await Comment.findOne({ post: post._id })
+          .sort({ createdAt: -1 })
+          .populate('user', 'username');
         let isLiked = false;
         let isFollowingAuthor = false;
         if (req.user) {
@@ -68,6 +71,12 @@ export const getFeed = async (req: AuthRequest, res: Response) => {
           commentsCount,
           isLiked,
           isFollowingAuthor,
+          recentComment: latestComment
+            ? {
+                username: (latestComment.user as any).username,
+                text: latestComment.text,
+              }
+            : null,
         };
       })
     );
