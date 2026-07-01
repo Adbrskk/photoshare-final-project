@@ -6,8 +6,13 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { useAuth } from './AuthContext';
 import api from '../api/axios';
 import type { Notification } from '../types';
+import {
+  closeOtherNotificationsPanel,
+  registerNotificationsCloser,
+} from '../utils/sidePanelMutex';
 
 interface NotificationsContextValue {
   isOpen: boolean;
@@ -16,14 +21,31 @@ interface NotificationsContextValue {
   toggle: () => void;
   notifications: Notification[];
   loading: boolean;
+  unreadCount: number;
+  refreshUnread: () => Promise<void>;
 }
 
 const NotificationsContext = createContext<NotificationsContextValue | null>(null);
 
 export function NotificationsProvider({ children }: { children: ReactNode }) {
+  const { token } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  const refreshUnread = useCallback(async () => {
+    if (!token) {
+      setUnreadCount(0);
+      return;
+    }
+    try {
+      const res = await api.get('/notifications/unread-count');
+      setUnreadCount(res.data.count);
+    } catch (err) {
+      console.log(err);
+    }
+  }, [token]);
 
   const loadNotifications = useCallback(async () => {
     setLoading(true);
@@ -31,6 +53,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       const res = await api.get('/notifications');
       setNotifications(res.data);
       await api.put('/notifications/read');
+      setUnreadCount(0);
     } catch (err) {
       console.log(err);
     } finally {
@@ -39,6 +62,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const open = useCallback(() => {
+    closeOtherNotificationsPanel();
     setIsOpen(true);
     loadNotifications();
   }, [loadNotifications]);
@@ -49,10 +73,21 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 
   const toggle = useCallback(() => {
     setIsOpen((prev) => {
-      if (!prev) loadNotifications();
+      if (!prev) {
+        closeOtherNotificationsPanel();
+        loadNotifications();
+      }
       return !prev;
     });
   }, [loadNotifications]);
+
+  useEffect(() => registerNotificationsCloser(close), [close]);
+
+  useEffect(() => {
+    refreshUnread();
+    const timer = window.setInterval(refreshUnread, 15000);
+    return () => window.clearInterval(timer);
+  }, [refreshUnread]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -72,7 +107,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 
   return (
     <NotificationsContext.Provider
-      value={{ isOpen, open, close, toggle, notifications, loading }}
+      value={{ isOpen, open, close, toggle, notifications, loading, unreadCount, refreshUnread }}
     >
       {children}
     </NotificationsContext.Provider>

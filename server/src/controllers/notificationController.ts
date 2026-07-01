@@ -24,3 +24,15 @@ export const markAsRead = async (req: AuthRequest, res: Response) => {
     res.status(500).json({ message: 'Помилка сервера' });
   }
 };
+
+export const getUnreadCount = async (req: AuthRequest, res: Response) => {
+  try {
+    const count = await Notification.countDocuments({
+      recipient: req.user?.id,
+      read: false,
+    });
+    res.json({ count });
+  } catch (err) {
+    res.status(500).json({ message: 'Помилка сервера' });
+  }
+};

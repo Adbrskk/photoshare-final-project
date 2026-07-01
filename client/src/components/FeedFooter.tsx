@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useNotifications } from '../context/NotificationsContext';
 import { useSearch } from '../context/SearchContext';
+import { useCreatePost } from '../context/CreatePostContext';
 
 const footerLinks = [
   { to: '/', label: 'Home' },
@@ -8,12 +9,13 @@ const footerLinks = [
   { to: '/explore', label: 'Explore' },
   { to: '/messages', label: 'Messages' },
   { label: 'Notifications', action: 'notifications' as const },
-  { to: '/create', label: 'Create' },
+  { label: 'Create', action: 'create' as const },
 ];
 
 export default function FeedFooter() {
   const { toggle: toggleNotifications } = useNotifications();
   const { toggle: toggleSearch } = useSearch();
+  const { open: openCreate } = useCreatePost();
 
   return (
     <footer className="feed-footer">
@@ -34,6 +36,15 @@ export default function FeedFooter() {
               type="button"
               className="feed-footer-link"
               onClick={toggleSearch}
+            >
+              {item.label}
+            </button>
+          ) : item.action === 'create' ? (
+            <button
+              key={item.label}
+              type="button"
+              className="feed-footer-link"
+              onClick={openCreate}
             >
               {item.label}
             </button>

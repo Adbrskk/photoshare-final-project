@@ -96,11 +96,20 @@ export default function Register() {
       });
       navigate('/');
     } catch (err: any) {
-      const message = err.response?.data?.message || 'Registration failed';
+      const message =
+        err.response?.data?.message ||
+        (err.request && !err.response ? 'Cannot reach server. Make sure the backend is running.' : 'Registration failed');
       if (message.toLowerCase().includes('username')) {
         setUsernameError(message);
-      } else if (message.toLowerCase().includes('gmail') || message.toLowerCase().includes('email')) {
+      } else if (
+        message.toLowerCase().includes('gmail') ||
+        message.toLowerCase().includes('email') ||
+        message.toLowerCase().includes('already registered')
+      ) {
         setEmailError(message);
+        if (message.toLowerCase().includes('already registered')) {
+          setError('This email is already registered. Log in or use Forgot password.');
+        }
       } else {
         setError(message);
       }

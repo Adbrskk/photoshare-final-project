@@ -20,7 +20,10 @@ export default function Login() {
       await login(email, password);
       navigate('/');
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Login failed');
+      setError(
+        err.response?.data?.message ||
+          (err.request && !err.response ? 'Cannot reach server. Make sure the backend is running.' : 'Login failed')
+      );
     } finally {
       setLoading(false);
     }

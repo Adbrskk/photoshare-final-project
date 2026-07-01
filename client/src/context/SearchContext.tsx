@@ -6,6 +6,10 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import {
+  closeOtherSearchPanel,
+  registerSearchCloser,
+} from '../utils/sidePanelMutex';
 
 interface SearchContextValue {
   isOpen: boolean;
@@ -19,17 +23,23 @@ const SearchContext = createContext<SearchContextValue | null>(null);
 export function SearchProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
 
-  const open = useCallback(() => {
-    setIsOpen(true);
-  }, []);
-
   const close = useCallback(() => {
     setIsOpen(false);
   }, []);
 
-  const toggle = useCallback(() => {
-    setIsOpen((prev) => !prev);
+  const open = useCallback(() => {
+    closeOtherSearchPanel();
+    setIsOpen(true);
   }, []);
+
+  const toggle = useCallback(() => {
+    setIsOpen((prev) => {
+      if (!prev) closeOtherSearchPanel();
+      return !prev;
+    });
+  }, []);
+
+  useEffect(() => registerSearchCloser(close), [close]);
 
   useEffect(() => {
     if (!isOpen) return;

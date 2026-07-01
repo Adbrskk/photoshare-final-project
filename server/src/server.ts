@@ -5,7 +5,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import jwt from 'jsonwebtoken';
 import connectDB from './config/db';
-import { seedDatabase, fixBrokenPostImages } from './config/seed';
+import { seedDatabase, fixBrokenPostImages, syncActivityNotifications } from './config/seed';
 import Message from './models/Message';
 
 import authRoutes from './routes/authRoutes';
@@ -83,6 +83,7 @@ const start = async () => {
   await connectDB();
   await seedDatabase();
   await fixBrokenPostImages();
+  await syncActivityNotifications();
 
   server.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);

@@ -18,12 +18,20 @@ export const toggleLike = async (req: AuthRequest, res: Response) => {
 
     const post = await Post.findById(postId);
     if (post && post.author.toString() !== req.user?.id) {
-      await Notification.create({
+      const exists = await Notification.exists({
         recipient: post.author,
         sender: req.user?.id,
         type: 'like',
         post: postId,
       });
+      if (!exists) {
+        await Notification.create({
+          recipient: post.author,
+          sender: req.user?.id,
+          type: 'like',
+          post: postId,
+        });
+      }
     }
 
     res.json({ liked: true });

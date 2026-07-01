@@ -3,6 +3,7 @@ import Avatar from './Avatar';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { usePostModal } from '../context/PostModalContext';
+import { useCreatePost } from '../context/CreatePostContext';
 import type { Post } from '../types';
 
 interface PostCardProps {
@@ -28,12 +29,28 @@ function truncateText(text: string, max: number) {
   return `${text.slice(0, max).trim()}...`;
 }
 
+function textNeedsClamp(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+  if (trimmed.split('\n').length > 2) return true;
+  return trimmed.length > 90;
+}
+
 export default function PostCard({ post, onLikeToggle, onFollowToggle, onDelete }: PostCardProps) {
+  const likesCount = post.likesCount ?? 0;
+  const commentsCount = post.commentsCount ?? 0;
+  const recentComment = post.recentComment;
   const { user } = useAuth();
   const { openPost } = usePostModal();
+  const { close: closeCreate } = useCreatePost();
   const navigate = useNavigate();
   const authorId = post.author._id || post.author.id || '';
   const isOwnPost = (user?._id || user?.id) === authorId;
+
+  const handleOpenPost = (id: string) => {
+    closeCreate();
+    openPost(id);
+  };
 
   const handleLike = async () => {
     try {
@@ -65,6 +82,10 @@ export default function PostCard({ post, onLikeToggle, onFollowToggle, onDelete 
     }
   };
 
+  const previewText = recentComment?.text ?? '';
+  const previewTruncated = previewText.length > 24;
+  const captionNeedsMore = post.caption ? textNeedsClamp(post.caption) : false;
+
   return (
     <article className="post-card">
       <div className="post-header">
@@ -89,7 +110,7 @@ export default function PostCard({ post, onLikeToggle, onFollowToggle, onDelete 
               <>
                 <span className="post-header-sep">·</span>
                 <button type="button" className="post-follow-inline" onClick={handleFollow}>
-                  Follow
+                  follow
                 </button>
               </>
             )
@@ -100,7 +121,7 @@ export default function PostCard({ post, onLikeToggle, onFollowToggle, onDelete 
       <button
         type="button"
         className="post-image-wrap post-image-btn"
-        onClick={() => openPost(post._id)}
+        onClick={() => handleOpenPost(post._id)}
         aria-label="Open post"
       >
         <img src={post.image} alt="" className="post-image" />
@@ -119,39 +140,52 @@ export default function PostCard({ post, onLikeToggle, onFollowToggle, onDelete 
             type="button"
             className="action-btn"
             aria-label="Comment"
-            onClick={() => openPost(post._id)}
+            onClick={() => handleOpenPost(post._id)}
           >
             <img src="/img/comments-icon.svg" alt="" className="action-icon" />
           </button>
         </div>
       </div>
 
-      <div className="post-likes">{formatLikes(post.likesCount || 0)} likes</div>
+      <div className="post-likes">{formatLikes(likesCount)} likes</div>
 
       {post.caption && (
         <div className="post-caption">
           <Link to={`/profile/${post.author.username}`} className="post-caption-user">
             {post.author.username}
           </Link>
-          <em>{post.caption}</em>
+          <em
+            className={
+              captionNeedsMore ? 'post-caption-text post-caption-text--clamped' : 'post-caption-text'
+            }
+          >
+            {post.caption}
+          </em>
+          {captionNeedsMore && (
+            <button
+              type="button"
+              className="post-caption-more"
+              onClick={() => handleOpenPost(post._id)}
+            >
+              more
+            </button>
+          )}
         </div>
       )}
 
-      {post.recentComment && (
+      {recentComment && (
         <div className="post-comment-preview">
-          <button type="button" className="post-comment-preview-btn" onClick={() => openPost(post._id)}>
-            <strong>{post.recentComment.username}</strong>{' '}
-            {truncateText(post.recentComment.text, 24)}
-            {post.recentComment.text.length > 24 && (
-              <span className="post-comment-more"> more</span>
-            )}
+          <button type="button" className="post-comment-preview-btn" onClick={() => handleOpenPost(post._id)}>
+            <strong>{recentComment.username}</strong>{' '}
+            {previewTruncated ? truncateText(previewText, 24) : previewText}
+            {previewTruncated && <span className="post-comment-more"> more</span>}
           </button>
         </div>
       )}
 
-      {(post.commentsCount ?? 0) > 0 && (
-        <button type="button" className="post-view-comments" onClick={() => openPost(post._id)}>
-          View all comments ({post.commentsCount})
+      {commentsCount > 0 && (
+        <button type="button" className="post-view-comments" onClick={() => handleOpenPost(post._id)}>
+          View all comments ({commentsCount})
         </button>
       )}
     </article>

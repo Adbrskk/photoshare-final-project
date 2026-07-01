@@ -5,6 +5,7 @@ import Avatar from '../components/Avatar';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { usePostModal } from '../context/PostModalContext';
+import { useCreatePost } from '../context/CreatePostContext';
 import type { User, Post } from '../types';
 
 type ListType = 'followers' | 'following' | null;
@@ -13,15 +14,18 @@ export default function Profile() {
   const { username } = useParams();
   const { user: currentUser } = useAuth();
   const { openPost } = usePostModal();
+  const { close: closeCreate } = useCreatePost();
   const navigate = useNavigate();
   const [profile, setProfile] = useState<User | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
   const [listType, setListType] = useState<ListType>(null);
   const [listUsers, setListUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
+  const [bioExpanded, setBioExpanded] = useState(false);
 
   useEffect(() => {
     loadProfile();
+    setBioExpanded(false);
   }, [username]);
 
   const loadProfile = async () => {
@@ -73,41 +77,65 @@ export default function Profile() {
   };
 
   const isOwnProfile = currentUser?.username === username;
+  const bio = profile?.bio?.trim() || '';
+  const bioNeedsMore = bio.split('\n').length > 2 || bio.length > 90;
 
-  if (loading) return <Layout><div className="loading">Loading...</div></Layout>;
-  if (!profile) return <Layout><div className="empty-state">User not found</div></Layout>;
+  const formatWebsiteUrl = (url: string) => {
+    const trimmed = url.trim();
+    if (!trimmed) return '';
+    return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  };
+
+  const displayWebsite = (url: string) => url.trim().replace(/^https?:\/\//i, '');
+
+  if (loading) {
+    return (
+      <Layout variant="centered">
+        <div className="loading">Loading...</div>
+      </Layout>
+    );
+  }
+  if (!profile) {
+    return (
+      <Layout variant="centered">
+        <div className="empty-state">User not found</div>
+      </Layout>
+    );
+  }
 
   return (
-    <Layout>
-      <div style={{ width: '100%', maxWidth: 935 }}>
+    <Layout variant="centered">
+      <div className="profile-page">
         <div className="profile-header">
           <Avatar src={profile.avatar} username={profile.username} size={150} />
           <div className="profile-info">
-            <h2>
-              {profile.username}
-              {isOwnProfile ? (
-                <button type="button" className="profile-btn" onClick={() => navigate('/edit-profile')}>
-                  Edit profile
-                </button>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    className={`profile-btn ${profile.isFollowing ? '' : 'primary'}`}
-                    onClick={handleFollow}
-                  >
-                    {profile.isFollowing ? 'Unfollow' : 'Follow'}
+            <div className="profile-top-row">
+              <h2 className="profile-username">{profile.username}</h2>
+              <div className="profile-actions">
+                {isOwnProfile ? (
+                  <button type="button" className="profile-btn" onClick={() => navigate('/edit-profile')}>
+                    Edit profile
                   </button>
-                  <button
-                    type="button"
-                    className="profile-btn"
-                    onClick={() => navigate(`/messages?user=${profile._id || profile.id}`)}
-                  >
-                    Message
-                  </button>
-                </>
-              )}
-            </h2>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className={`profile-btn profile-btn--follow ${profile.isFollowing ? '' : 'primary'}`}
+                      onClick={handleFollow}
+                    >
+                      {profile.isFollowing ? 'Unfollow' : 'Follow'}
+                    </button>
+                    <button
+                      type="button"
+                      className="profile-btn profile-btn--message"
+                      onClick={() => navigate(`/messages?user=${profile._id || profile.id}`)}
+                    >
+                      Message
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
             <div className="profile-stats">
               <span><strong>{posts.length}</strong> posts</span>
               <button type="button" className="profile-stat-btn" onClick={() => openList('followers')}>
@@ -118,8 +146,45 @@ export default function Profile() {
               </button>
             </div>
             <div className="profile-bio">
-              <strong>{profile.fullName}</strong>
-              {profile.bio}
+              {profile.fullName && profile.fullName !== profile.username && (
+                <div className="profile-bio-name">{profile.fullName}</div>
+              )}
+              {bio && (
+                <>
+                  <p
+                    className={`profile-bio-text ${
+                      bioNeedsMore && !bioExpanded ? 'profile-bio-text--clamped' : ''
+                    }`}
+                  >
+                    {bio}
+                  </p>
+                  {bioNeedsMore && !bioExpanded && (
+                    <button
+                      type="button"
+                      className="profile-bio-more"
+                      onClick={() => setBioExpanded(true)}
+                    >
+                      more
+                    </button>
+                  )}
+                </>
+              )}
+              {profile.website && (
+                <a
+                  href={formatWebsiteUrl(profile.website)}
+                  className="profile-website"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <span className="profile-website-icon" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                    </svg>
+                  </span>
+                  {displayWebsite(profile.website)}
+                </a>
+              )}
             </div>
           </div>
         </div>
@@ -157,7 +222,10 @@ export default function Profile() {
               key={post._id}
               type="button"
               className="profile-grid-item"
-              onClick={() => openPost(post._id)}
+              onClick={() => {
+                closeCreate();
+                openPost(post._id);
+              }}
             >
               <img src={post.image} alt="" />
             </button>

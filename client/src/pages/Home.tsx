@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import Layout from '../components/Layout';
 import PostCard from '../components/PostCard';
-import FeedFooter from '../components/FeedFooter';
 import api from '../api/axios';
 import type { Post } from '../types';
 
@@ -46,7 +45,7 @@ export default function Home() {
   };
 
   return (
-    <Layout>
+    <Layout variant="centered">
       <div className="home-page">
         <div className="feed feed--grid">
           {loading ? (
@@ -77,7 +76,6 @@ export default function Home() {
             </>
           )}
         </div>
-        <FeedFooter />
       </div>
     </Layout>
   );

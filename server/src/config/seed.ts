@@ -1,3 +1,4 @@
+import { Types } from 'mongoose';
 import User from '../models/User';
 import Post from '../models/Post';
 import Follow from '../models/Follow';
@@ -152,12 +153,6 @@ export const seedDatabase = async () => {
       post: sashaaPost._id,
       text: 'So beautiful!',
     });
-    await Notification.create({
-      recipient: sashaa._id,
-      sender: demo._id,
-      type: 'like',
-      post: sashaaPost._id,
-    });
   }
 
   for (const post of sashaaPosts.slice(1)) {
@@ -191,12 +186,85 @@ export const seedDatabase = async () => {
     },
   ]);
 
-  await Notification.create([
-    { recipient: demo._id, sender: sashaa._id, type: 'follow' },
-    { recipient: demo._id, sender: kenzo._id, type: 'follow' },
-    { recipient: demo._id, sender: lofti._id, type: 'follow' },
-  ]);
-
   console.log('Seed done: 6 users, posts, follows, messages');
   console.log('Test login -> demo@ichgram.com / demo123');
+
+  await syncActivityNotifications();
+};
+
+export const syncActivityNotifications = async () => {
+  const likeRows = await Like.aggregate<{
+    user: Types.ObjectId;
+    postId: Types.ObjectId;
+    authorId: Types.ObjectId;
+  }>([
+    { $lookup: { from: 'posts', localField: 'post', foreignField: '_id', as: 'postDoc' } },
+    { $unwind: '$postDoc' },
+    { $project: { user: 1, postId: '$post', authorId: '$postDoc.author' } },
+  ]);
+
+  for (const row of likeRows) {
+    if (row.authorId.equals(row.user)) continue;
+
+    const exists = await Notification.exists({
+      recipient: row.authorId,
+      sender: row.user,
+      type: 'like',
+      post: row.postId,
+    });
+    if (!exists) {
+      await Notification.create({
+        recipient: row.authorId,
+        sender: row.user,
+        type: 'like',
+        post: row.postId,
+      });
+    }
+  }
+
+  const commentRows = await Comment.aggregate<{
+    user: Types.ObjectId;
+    postId: Types.ObjectId;
+    authorId: Types.ObjectId;
+    createdAt: Date;
+  }>([
+    { $lookup: { from: 'posts', localField: 'post', foreignField: '_id', as: 'postDoc' } },
+    { $unwind: '$postDoc' },
+    { $project: { user: 1, postId: '$post', authorId: '$postDoc.author', createdAt: 1 } },
+  ]);
+
+  for (const row of commentRows) {
+    if (row.authorId.equals(row.user)) continue;
+
+    const exists = await Notification.exists({
+      recipient: row.authorId,
+      sender: row.user,
+      type: 'comment',
+      post: row.postId,
+    });
+    if (!exists) {
+      await Notification.create({
+        recipient: row.authorId,
+        sender: row.user,
+        type: 'comment',
+        post: row.postId,
+      });
+    }
+  }
+
+  const follows = await Follow.find();
+  for (const follow of follows) {
+    const exists = await Notification.exists({
+      recipient: follow.following,
+      sender: follow.follower,
+      type: 'follow',
+    });
+    if (!exists) {
+      await Notification.create({
+        recipient: follow.following,
+        sender: follow.follower,
+        type: 'follow',
+      });
+    }
+  }
 };

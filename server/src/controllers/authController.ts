@@ -1,7 +1,6 @@
 import { Response } from 'express';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
-import nodemailer from 'nodemailer';
 import User from '../models/User';
 import { AuthRequest } from '../middlewares/authMiddleware';
 
@@ -79,9 +78,18 @@ export const register = async (req: AuthRequest, res: Response) => {
         avatar: user.avatar,
       },
     });
-  } catch (err) {
+  } catch (err: any) {
+    if (err?.code === 11000) {
+      const field = Object.keys(err.keyPattern || {})[0];
+      if (field === 'email') {
+        return res.status(400).json({ message: 'This email is already registered' });
+      }
+      if (field === 'username') {
+        return res.status(400).json({ message: 'This username is already taken.' });
+      }
+    }
     console.log(err);
-    res.status(500).json({ message: 'Помилка сервера' });
+    res.status(500).json({ message: 'Server error' });
   }
 };
 
@@ -119,42 +127,48 @@ export const login = async (req: AuthRequest, res: Response) => {
   }
 };
 
-export const forgotPassword = async (req: AuthRequest, res: Response) => {
+export const quickResetPassword = async (req: AuthRequest, res: Response) => {
   try {
-    const { email } = req.body;
-    const user = await User.findOne({ email });
+    const login = String(req.body.login || '').trim();
+    const password = req.body.password;
 
-    if (!user) {
-      return res.status(404).json({ message: 'Користувача не знайдено' });
+    if (!login || !password) {
+      return res.status(400).json({ message: 'Enter username/email and new password' });
     }
 
-    const resetToken = crypto.randomBytes(32).toString('hex');
-    user.resetToken = crypto.createHash('sha256').update(resetToken).digest('hex');
-    user.resetTokenExpiry = new Date(Date.now() + 3600000); // 1 година
+    if (String(password).length < 6) {
+      return res.status(400).json({ message: 'Password must be at least 6 characters' });
+    }
+
+    const user = await User.findOne({
+      $or: [{ email: login.toLowerCase() }, { username: login.toLowerCase() }],
+    });
+
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    user.password = password;
+    user.resetToken = undefined;
+    user.resetTokenExpiry = undefined;
     await user.save();
 
-    const resetUrl = `${process.env.CLIENT_URL}/reset-password/${resetToken}`;
+    const token = createToken(user._id.toString());
 
-    const transporter = nodemailer.createTransport({
-      host: process.env.EMAIL_HOST,
-      port: Number(process.env.EMAIL_PORT),
-      auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS,
+    res.json({
+      token,
+      user: {
+        id: user._id,
+        username: user.username,
+        email: user.email,
+        fullName: user.fullName,
+        bio: user.bio,
+        avatar: user.avatar,
       },
     });
-
-    await transporter.sendMail({
-      from: process.env.EMAIL_USER,
-      to: user.email,
-      subject: 'Скидання пароля',
-      html: `<p>Перейдіть за посиланням щоб скинути пароль:</p><a href="${resetUrl}">${resetUrl}</a>`,
-    });
-
-    res.json({ message: 'Лист надіслано на email' });
   } catch (err) {
     console.log(err);
-    res.status(500).json({ message: 'Не вдалося надіслати лист' });
+    res.status(500).json({ message: 'Server error' });
   }
 };
 

@@ -5,23 +5,13 @@ import Comment from '../models/Comment';
 import Follow from '../models/Follow';
 import { AuthRequest } from '../middlewares/authMiddleware';
 
-const DISCOVERY_POSTS = 4;
 const FOLLOWING_FEED_LIMIT = 8;
 
-async function pickFeaturedAuthor(viewerId: string) {
-  const rows = await Post.aggregate([
-    { $group: { _id: '$author', count: { $sum: 1 } } },
-    { $sort: { count: -1 } },
-  ]);
-
-  const others = rows.filter((row) => row._id.toString() !== viewerId);
-  if (others.length === 0) return null;
-
-  const withFour = others.filter((row) => row.count >= DISCOVERY_POSTS);
-  const pool = withFour.length > 0 ? withFour : others;
-  const hash = [...viewerId].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-
-  return pool[hash % pool.length]._id;
+async function getDiscoveryFeed(userId: string, limit: number) {
+  return Post.find({ author: { $ne: userId } })
+    .sort({ createdAt: -1 })
+    .limit(limit)
+    .populate('author', 'username avatar fullName');
 }
 
 async function attachPostStats(posts: any[], userId?: string) {
@@ -91,26 +81,22 @@ export const createPost = async (req: AuthRequest, res: Response) => {
 export const getFeed = async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user?.id as string;
-    const followCount = await Follow.countDocuments({ follower: userId });
+    const follows = await Follow.find({ follower: userId });
+    const followingIds = follows.map((f) => f.following);
 
-    let posts;
+    let posts: Awaited<ReturnType<typeof Post.find>> = [];
 
-    if (followCount === 0) {
-      const featuredAuthorId = await pickFeaturedAuthor(userId);
-      posts = featuredAuthorId
-        ? await Post.find({ author: featuredAuthorId })
-            .sort({ createdAt: -1 })
-            .limit(DISCOVERY_POSTS)
-            .populate('author', 'username avatar fullName')
-        : [];
-    } else {
-      const follows = await Follow.find({ follower: userId });
-      const followingIds = follows.map((f) => f.following);
-
+    if (followingIds.length > 0) {
       posts = await Post.find({ author: { $in: followingIds } })
         .sort({ createdAt: -1 })
         .limit(FOLLOWING_FEED_LIMIT)
         .populate('author', 'username avatar fullName');
+    } else {
+      posts = [];
+    }
+
+    if (posts.length === 0) {
+      posts = await getDiscoveryFeed(userId, FOLLOWING_FEED_LIMIT);
     }
 
     const postsWithStats = await attachPostStats(posts, userId);

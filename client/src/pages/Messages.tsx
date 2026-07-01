@@ -2,7 +2,6 @@ import { useEffect, useState, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { io, Socket } from 'socket.io-client';
 import Layout from '../components/Layout';
-import FeedFooter from '../components/FeedFooter';
 import Avatar from '../components/Avatar';
 import { useAuth } from '../context/AuthContext';
 import { useMessagesBadge } from '../context/MessagesContext';
@@ -126,7 +125,7 @@ export default function Messages() {
   };
 
   return (
-    <Layout>
+    <Layout variant="messages">
       <div className="messages-page">
         <div className="messages-layout">
           <div className="conversations-list">
@@ -144,7 +143,13 @@ export default function Messages() {
                     className={`conversation-item ${isActive ? 'active' : ''}`}
                     onClick={() => openChat(c.user)}
                   >
-                    <Avatar src={c.user.avatar} username={c.user.username} size={56} />
+                    <Link
+                      to={`/profile/${c.user.username}`}
+                      className="chat-avatar-link"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <Avatar src={c.user.avatar} username={c.user.username} size={56} />
+                    </Link>
                     <div className="conversation-info">
                       <div className="conversation-top">
                         <span className="conversation-username">{c.user.username}</span>
@@ -153,8 +158,8 @@ export default function Messages() {
                         )}
                       </div>
                       <div className="conversation-preview">
-                        {c.user.username} sent a message. ·{' '}
-                        {timeAgoShort(c.lastMessage.createdAt)}
+                        {c.user.username.charAt(0).toUpperCase() + c.user.username.slice(1)} sent a
+                        message. · {timeAgoShort(c.lastMessage.createdAt)}
                       </div>
                     </div>
                   </button>
@@ -167,13 +172,17 @@ export default function Messages() {
             {activeUser ? (
               <>
                 <div className="chat-header">
-                  <Avatar src={activeUser.avatar} username={activeUser.username} size={28} />
-                  <span>{activeUser.username}</span>
+                  <Link to={`/profile/${activeUser.username}`} className="chat-header-link">
+                    <Avatar src={activeUser.avatar} username={activeUser.username} size={28} />
+                    <span>{activeUser.username}</span>
+                  </Link>
                 </div>
 
                 <div className="chat-messages">
                   <div className="chat-profile-intro">
-                    <Avatar src={activeUser.avatar} username={activeUser.username} size={96} />
+                    <Link to={`/profile/${activeUser.username}`} className="chat-avatar-link">
+                      <Avatar src={activeUser.avatar} username={activeUser.username} size={96} />
+                    </Link>
                     <div className="chat-profile-name">{activeUser.username}</div>
                     <div className="chat-profile-meta">
                       {activeUser.username} · ICHgram
@@ -201,19 +210,29 @@ export default function Messages() {
                         )}
                         <div className={`chat-message-row ${isOwn ? 'own' : ''}`}>
                           {!isOwn && (
-                            <Avatar
-                              src={m.sender.avatar}
-                              username={m.sender.username}
-                              size={28}
-                            />
+                            <Link
+                              to={`/profile/${m.sender.username}`}
+                              className="chat-avatar-link"
+                            >
+                              <Avatar
+                                src={m.sender.avatar}
+                                username={m.sender.username}
+                                size={28}
+                              />
+                            </Link>
                           )}
                           <span className="chat-bubble">{m.text}</span>
                           {isOwn && (
-                            <Avatar
-                              src={m.sender.avatar}
-                              username={m.sender.username}
-                              size={28}
-                            />
+                            <Link
+                              to={`/profile/${m.sender.username}`}
+                              className="chat-avatar-link"
+                            >
+                              <Avatar
+                                src={m.sender.avatar}
+                                username={m.sender.username}
+                                size={28}
+                              />
+                            </Link>
                           )}
                         </div>
                       </div>
@@ -239,7 +258,6 @@ export default function Messages() {
             )}
           </div>
         </div>
-        <FeedFooter />
       </div>
     </Layout>
   );

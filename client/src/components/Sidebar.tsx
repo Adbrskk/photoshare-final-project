@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationsContext';
 import { useSearch } from '../context/SearchContext';
 import { useMessagesBadge } from '../context/MessagesContext';
+import { useCreatePost } from '../context/CreatePostContext';
 import Avatar from './Avatar';
 
 const routeItems = [
@@ -30,26 +31,43 @@ function SidebarIcon({ icon, filled, active }: { icon: string; filled: string; a
 
 export default function Sidebar() {
   const { user, logout } = useAuth();
-  const { isOpen: notificationsOpen, toggle: toggleNotifications, close: closeNotifications } =
-    useNotifications();
+  const {
+    isOpen: notificationsOpen,
+    toggle: toggleNotifications,
+    close: closeNotifications,
+    unreadCount: notificationsUnreadCount,
+  } = useNotifications();
   const { isOpen: searchOpen, toggle: toggleSearch, close: closeSearch } = useSearch();
-  const { unreadCount } = useMessagesBadge();
+  const { unreadCount: messagesUnreadCount } = useMessagesBadge();
+  const { isOpen: createOpen, toggle: toggleCreate, close: closeCreate } = useCreatePost();
   const navigate = useNavigate();
 
+  const closeSidePanels = () => {
+    closeSearch();
+    closeNotifications();
+    closeCreate();
+  };
+
   const handleSearchToggle = () => {
-    if (!searchOpen) closeNotifications();
+    closeCreate();
     toggleSearch();
   };
 
   const handleNotificationsToggle = () => {
-    if (!notificationsOpen) closeSearch();
+    closeCreate();
     toggleNotifications();
+  };
+
+  const handleCreateToggle = () => {
+    closeSearch();
+    closeNotifications();
+    toggleCreate();
   };
 
   return (
     <>
       <aside className="sidebar">
-        <NavLink to="/" className="sidebar-logo-link">
+        <NavLink to="/" className="sidebar-logo-link" onClick={closeSidePanels}>
           <img src="/img/ichgra-2.png" alt="ICHGRAM" className="sidebar-logo-img" />
         </NavLink>
 
@@ -59,6 +77,7 @@ export default function Sidebar() {
               to="/"
               end
               className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
+              onClick={closeSidePanels}
             >
               {({ isActive }) => (
                 <>
@@ -85,15 +104,16 @@ export default function Sidebar() {
               <NavLink
                 to={item.to}
                 className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
+                onClick={closeSidePanels}
               >
                 {({ isActive }) => (
                   <>
                     <SidebarIcon icon={item.icon} filled={item.filled} active={isActive} />
                     <span className="sidebar-link-text">
                       {item.label}
-                      {item.to === '/messages' && unreadCount > 0 && (
+                      {item.to === '/messages' && messagesUnreadCount > 0 && (
                         <span className="sidebar-badge sidebar-badge--label">
-                          {unreadCount > 9 ? '9+' : unreadCount}
+                          {messagesUnreadCount > 9 ? '9+' : messagesUnreadCount}
                         </span>
                       )}
                     </span>
@@ -114,28 +134,33 @@ export default function Sidebar() {
                 filled="icon-notification-filled"
                 active={notificationsOpen}
               />
-              <span>Notifications</span>
+              <span className="sidebar-link-text">
+                Notifications
+                {notificationsUnreadCount > 0 && (
+                  <span className="sidebar-badge sidebar-badge--label">
+                    {notificationsUnreadCount > 9 ? '9+' : notificationsUnreadCount}
+                  </span>
+                )}
+              </span>
             </button>
           </li>
 
           <li>
-            <NavLink
-              to="/create"
-              className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
+            <button
+              type="button"
+              className={`sidebar-link sidebar-link-btn ${createOpen ? 'active' : ''}`}
+              onClick={handleCreateToggle}
             >
-              {({ isActive }) => (
-                <>
-                  <SidebarIcon icon="icon-createpost" filled="icon-createpost" active={isActive} />
-                  <span>Create</span>
-                </>
-              )}
-            </NavLink>
+              <SidebarIcon icon="icon-createpost" filled="icon-createpost" active={createOpen} />
+              <span>Create</span>
+            </button>
           </li>
 
           <li className="sidebar-nav-profile">
             <NavLink
               to={`/profile/${user?.username}`}
               className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
+              onClick={closeSidePanels}
             >
               <Avatar src={user?.avatar} username={user?.username} size={24} />
               <span>Profile</span>
@@ -160,7 +185,7 @@ export default function Sidebar() {
       <nav className="mobile-nav">
         <ul>
           <li>
-            <NavLink to="/" end>
+            <NavLink to="/" end onClick={closeSidePanels}>
               <img src="/img/sidebar/icon-home.svg" alt="" width={24} />
             </NavLink>
           </li>
@@ -174,17 +199,17 @@ export default function Sidebar() {
             </button>
           </li>
           <li>
-            <NavLink to="/explore">
+            <NavLink to="/explore" onClick={closeSidePanels}>
               <img src="/img/sidebar/icon-explore.svg" alt="" width={24} />
             </NavLink>
           </li>
           <li>
-            <NavLink to="/messages" className="mobile-nav-messages">
+            <NavLink to="/messages" className="mobile-nav-messages" onClick={closeSidePanels}>
               <span className="sidebar-icon-wrap">
                 <img src="/img/sidebar/icon-messages.svg" alt="" width={24} />
-                {unreadCount > 0 && (
+                {messagesUnreadCount > 0 && (
                   <span className="sidebar-badge sidebar-badge--mobile">
-                    {unreadCount > 9 ? '9+' : unreadCount}
+                    {messagesUnreadCount > 9 ? '9+' : messagesUnreadCount}
                   </span>
                 )}
               </span>
@@ -192,20 +217,27 @@ export default function Sidebar() {
           </li>
           <li>
             <button type="button" className="mobile-nav-btn" onClick={handleNotificationsToggle}>
-              <img
-                src={`/img/sidebar/${notificationsOpen ? 'icon-notification-filled' : 'icon-notification'}.svg`}
-                alt="Notifications"
-                width={24}
-              />
+              <span className="sidebar-icon-wrap">
+                <img
+                  src={`/img/sidebar/${notificationsOpen ? 'icon-notification-filled' : 'icon-notification'}.svg`}
+                  alt="Notifications"
+                  width={24}
+                />
+                {notificationsUnreadCount > 0 && (
+                  <span className="sidebar-badge sidebar-badge--mobile">
+                    {notificationsUnreadCount > 9 ? '9+' : notificationsUnreadCount}
+                  </span>
+                )}
+              </span>
             </button>
           </li>
           <li>
-            <NavLink to="/create">
-              <img src="/img/sidebar/icon-createpost.svg" alt="" width={24} />
-            </NavLink>
+            <button type="button" className="mobile-nav-btn" onClick={handleCreateToggle}>
+              <img src="/img/sidebar/icon-createpost.svg" alt="Create" width={24} />
+            </button>
           </li>
           <li>
-            <NavLink to={`/profile/${user?.username}`}>
+            <NavLink to={`/profile/${user?.username}`} onClick={closeSidePanels}>
               <Avatar src={user?.avatar} username={user?.username} size={24} />
             </NavLink>
           </li>

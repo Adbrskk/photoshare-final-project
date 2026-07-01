@@ -39,7 +39,7 @@ export default function CreatePost() {
   };
 
   return (
-    <Layout>
+    <Layout variant="centered">
       <div className="modal" style={{ margin: '0 auto' }}>
         <div className="modal-header">Створити публікацію</div>
         <div className="modal-body">

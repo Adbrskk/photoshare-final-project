@@ -9,7 +9,8 @@ import SearchRedirect from './pages/SearchRedirect';
 import Explore from './pages/Explore';
 import Profile from './pages/Profile';
 import EditProfile from './pages/EditProfile';
-import CreatePost from './pages/CreatePost';
+import CreatePostRedirect from './pages/CreatePostRedirect';
+import NotFound from './pages/NotFound';
 import PostModalRedirect from './pages/PostModalRedirect';
 import NotificationsRedirect from './pages/NotificationsRedirect';
 import Messages from './pages/Messages';
@@ -43,10 +44,11 @@ export default function App() {
       <Route path="/explore" element={<PrivateRoute><Explore /></PrivateRoute>} />
       <Route path="/messages" element={<PrivateRoute><Messages /></PrivateRoute>} />
       <Route path="/notifications" element={<PrivateRoute><NotificationsRedirect /></PrivateRoute>} />
-      <Route path="/create" element={<PrivateRoute><CreatePost /></PrivateRoute>} />
+      <Route path="/create" element={<PrivateRoute><CreatePostRedirect /></PrivateRoute>} />
       <Route path="/edit-profile" element={<PrivateRoute><EditProfile /></PrivateRoute>} />
       <Route path="/profile/:username" element={<PrivateRoute><Profile /></PrivateRoute>} />
       <Route path="/post/:id" element={<PrivateRoute><PostModalRedirect /></PrivateRoute>} />
+      <Route path="*" element={<PrivateRoute><NotFound /></PrivateRoute>} />
     </Routes>
   );
 }

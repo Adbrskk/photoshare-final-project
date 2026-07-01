@@ -3,7 +3,6 @@ import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
 import Avatar from '../components/Avatar';
-import FeedFooter from '../components/FeedFooter';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 
@@ -20,8 +19,10 @@ export default function EditProfile() {
   });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [bioPreviewExpanded, setBioPreviewExpanded] = useState(false);
 
-  const bioPreview = form.bio.trim().split('\n').find((line) => line.trim()) || '';
+  const bioText = form.bio.trim();
+  const bioNeedsMore = bioText.split('\n').length > 2 || bioText.length > 90;
 
   const handleImage = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -57,7 +58,7 @@ export default function EditProfile() {
   };
 
   return (
-    <Layout>
+    <Layout variant="centered">
       <div className="edit-profile-page">
         <h1 className="edit-profile-title">Edit profile</h1>
 
@@ -65,7 +66,26 @@ export default function EditProfile() {
           <Avatar src={form.avatar} username={form.username} size={56} />
           <div className="edit-profile-card-info">
             <div className="edit-profile-card-username">{form.username || 'username'}</div>
-            {bioPreview && <p className="edit-profile-card-bio">{bioPreview}</p>}
+            {bioText && (
+              <>
+                <p
+                  className={`edit-profile-card-bio ${
+                    bioNeedsMore && !bioPreviewExpanded ? 'edit-profile-card-bio--clamped' : ''
+                  }`}
+                >
+                  {bioText}
+                </p>
+                {bioNeedsMore && !bioPreviewExpanded && (
+                  <button
+                    type="button"
+                    className="edit-profile-card-bio-more"
+                    onClick={() => setBioPreviewExpanded(true)}
+                  >
+                    more
+                  </button>
+                )}
+              </>
+            )}
           </div>
           <label className="edit-profile-new-photo">
             New photo
@@ -124,8 +144,6 @@ export default function EditProfile() {
             {loading ? 'Saving...' : 'Save'}
           </button>
         </form>
-
-        <FeedFooter />
       </div>
     </Layout>
   );
